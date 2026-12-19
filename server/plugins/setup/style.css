@@ -1,0 +1,19 @@
+.su-search{display:flex;gap:8px;margin:8px 0;align-items:center}
+.su-search input,.su-keys input{flex:1;min-width:0;width:auto;margin:0}
+.su-search .btn,.su-keys .btn{flex:none}
+.su-times{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}
+#setup select,#setup input[type=time]{display:block;margin-top:4px}
+#setup label.small{display:block;margin:8px 0}
+.su-keys{list-style:none;margin:0;padding:0}
+.su-keys li{padding:10px 0;border-top:1px solid var(--line)}
+.su-keys li:first-child{border-top:0}
+.su-keys form{display:flex;gap:8px;margin-top:6px}
+.su-code{display:flex;gap:8px;align-items:center}
+.su-code input{width:8.5em;font-variant-numeric:tabular-nums;letter-spacing:.1em}
+#su-qr{display:block;margin:10px 0;image-rendering:pixelated;max-width:100%}
+.su-url{word-break:break-all}
+#su-waiting li{cursor:default;flex-wrap:wrap}
+.su-cmds{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#setup a{color:var(--accent)}
+#setup ol{padding-left:20px;margin:8px 0}
+#setup ol li{margin:6px 0}

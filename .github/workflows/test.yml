@@ -1,0 +1,19 @@
+# The end-to-end test (tests/e2e.py) on a fresh macOS machine: install, a fake panel pairing and updating, every app
+# rendering, the renderer checks, and the firmware build.
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  e2e:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: PlatformIO
+        run: |
+          brew install uv
+          uv tool install platformio
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: End-to-end test
+        run: python3 tests/e2e.py --public --no-service --firmware

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixelbricks</title>
+<meta name="theme-color" content="#0e0e0e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+<script src="/wasmview.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Pixelbricks</h1>
+  <span id="pill" class="pill off"><i></i><span id="pill-text">connecting</span></span>
+  <nav id="tabs">
+    <button class="tab active" data-view="preview" type="button">Preview</button>
+    <button class="tab" data-view="device" type="button">Device</button>
+  </nav>
+</header>
+
+<main id="preview" class="view">
+  <div id="chips" class="chips"></div>
+  <div id="subchips" class="chips hidden"></div>
+  <div id="preview-ext"></div>
+  <div class="stage"><canvas id="wasm" width="128" height="64" class="hidden"></canvas></div>
+  <div id="png-wrap"><div class="stage"><img id="frame" alt="Panel preview"></div></div>
+  <div class="row">
+    <span id="status" class="dim"></span>
+    <label class="dim" title="Show the panel's real brightness steps (35 per colour) instead of an ideal 256-step screen"><input type="checkbox" id="levels"> Panel steps</label>
+    <button id="fullscreen" class="btn ghost" type="button" title="Fill the screen with the preview (tap it to leave)">Full screen</button>
+    <button id="send" class="btn" type="button">Show on panel</button>
+  </div>
+  <p id="sendmsg" class="dim"></p>
+  <pre id="errs" class="err hidden"></pre>
+  <details><summary>Scene JSON</summary><pre id="json"></pre></details>
+</main>
+
+<main id="device" class="view hidden">
+  <section class="card"><h2>Panel</h2><dl id="d-panel"></dl></section>
+  <section class="card"><h2>Network</h2><dl id="d-net"></dl></section>
+  <section class="card"><h2>Memory</h2><div id="d-mem"></div></section>
+  <section class="card hidden" id="d-feeds-card"><h2>Feeds</h2><dl id="d-feeds"></dl></section>
+  <section class="card"><h2>Server</h2><dl id="d-server"></dl></section>
+  <section class="card wide"><h2>Events</h2><ul id="d-events" class="events"></ul></section>
+</main>
+
+<div id="token" class="modal hidden">
+  <form id="token-form">
+    <h2>API token</h2>
+    <p class="dim">Needed to change what the panel shows. It is in <code>~/.config/pixelbricks/api_token</code> on the Mac running the server.</p>
+    <input id="token-input" type="password" placeholder="Paste token" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row"><button class="btn" type="submit">Save</button><button class="btn ghost" id="token-cancel" type="button">Cancel</button></div>
+  </form>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

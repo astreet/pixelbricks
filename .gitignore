@@ -1,0 +1,13 @@
+.pio/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+build/
+logs/
+firmware/include/secrets.h
+firmware/include/ota_pubkey.h
+sim/vendor/
+sim/out/
+server/data/
+examples/apps/.hello_count

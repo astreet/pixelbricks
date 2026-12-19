@@ -1,0 +1,74 @@
+<section class="card">
+  <h2>Panel</h2>
+  <p id="su-panel" class="dim">-</p>
+  <ul id="su-waiting" class="pick"></ul>
+  <details id="su-help" class="dim small">
+    <summary>Setting up a new panel</summary>
+    <ol>
+      <li>Plug the panel in. If it shows <b>Join Wi-Fi</b>, scan its code with your phone (or join the network it
+        names), then choose your home Wi-Fi on the page that opens.</li>
+      <li>On your Wi-Fi it looks for this Mac, then shows a 6-digit code. The panel appears above: type the code in.</li>
+      <li>To pair it with a different Mac later, use <b>Forget this Mac</b> above (or hold the board's BOOT button for
+        5 seconds; 10 seconds also forgets the Wi-Fi).</li>
+    </ol>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Location</h2>
+  <p class="dim small">Where the panel is: the weather map is centred here, and times follow its time zone.</p>
+  <p id="su-home">-</p>
+  <form id="su-place-form" class="su-search">
+    <input id="su-place" type="search" placeholder="Town, city or UK postcode" autocomplete="off">
+    <button class="btn ghost" type="submit">Search</button>
+  </form>
+  <ul id="su-places" class="pick"></ul>
+</section>
+
+<section class="card">
+  <h2>Units</h2>
+  <p class="dim small">Set from the location's country; change them here.</p>
+  <div class="su-times">
+    <label class="small">Temperature <select id="su-u-temp"><option value="C">°C</option><option value="F">°F</option></select></label>
+    <label class="small">Clock <select id="su-u-clock"><option value="24h">24-hour</option><option value="12h">12-hour</option></select></label>
+    <label class="small">Distance <select id="su-u-distance"><option value="km">km</option><option value="mi">miles</option></select></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Night</h2>
+  <label class="small"><input type="checkbox" id="su-night"> Turn the panel off at night</label>
+  <div id="su-night-times" class="su-times">
+    <label class="small">Off at <input type="time" id="su-off"></label>
+    <label class="small">On at <input type="time" id="su-on"></label>
+  </div>
+  <button class="btn ghost" id="su-night-save" type="button">Save</button>
+</section>
+
+<section class="card">
+  <h2>Met Office</h2>
+  <p class="dim small">Optional, UK only: rain forecasts, temperature readings and warnings for the weather app. (In the
+    US, warnings and temperatures come from the National Weather Service with no key.) The keys
+    are free from the <a href="https://datahub.metoffice.gov.uk/" target="_blank" rel="noopener">Met Office Weather
+    DataHub</a>. They stay on this Mac.</p>
+  <ul id="su-keys" class="su-keys"></ul>
+</section>
+
+<section class="card">
+  <h2>FlightAware</h2>
+  <p class="dim small">Optional: the flight app follows one flight (schedule, route, arrival time). The key is from
+    <a href="https://www.flightaware.com/aeroapi/portal" target="_blank" rel="noopener">FlightAware AeroAPI</a>: the
+    Personal tier has no monthly fee and includes a few dollars of calls a month (signing up may ask for a card). Calls stop at $5 a month. It stays
+    on this Mac. (The planes app needs no key.)</p>
+  <ul id="su-fa-keys" class="su-keys"></ul>
+</section>
+
+<section class="card">
+  <h2>Your phone</h2>
+  <p class="dim small">On the same Wi-Fi, scan this with the phone's camera: it opens this app there, already allowed to
+    change things. Then use Share, Add to Home Screen.</p>
+  <canvas id="su-qr" width="1" height="1"></canvas>
+  <p id="su-phone-url" class="dim small su-url"></p>
+</section>
+
+<p id="su-msg" class="dim"></p>

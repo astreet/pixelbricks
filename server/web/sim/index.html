@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixelbricks live</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0b0d; --fg:#e8e8ea; --dim:#8a8a90; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui,sans-serif; }
+  main { max-width:1100px; margin:0 auto; }
+  canvas { width:100%; aspect-ratio:2/1; background:#000; image-rendering:pixelated; display:block; border-radius:8px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin:12px 0; }
+  .dim { color:var(--dim); }
+  select, button { background:#1c1c20; color:var(--fg); border:1px solid #333; border-radius:6px; padding:6px 10px; font:inherit; }
+  code { color:var(--dim); }
+</style>
+<main>
+  <h1 style="font-size:18px;margin:0 0 12px">Pixelbricks, live in the browser</h1>
+  <canvas id="c" width="128" height="64"></canvas>
+  <div class="row">
+    <label>Source <select id="src"><option value="panel">What the panel shows (live)</option></select></label>
+    <button id="reload">Reload</button>
+  </div>
+  <div class="dim" id="info">Starting...</div>
+</main>
+<script src="pixelbricks.js"></script>
+<script>
+"use strict";
+// This runs the panel's own renderer (C++ compiled to WebAssembly) on the same scenes the server pushes to the panel.
+// Rules it copies from the device: the newest scene received is the one shown; images are fetched by
+// id and hash; the clock handed to the renderer is the page's millisecond clock, like millis() on the ESP32.
+const $ = (id) => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d"), img = ctx.createImageData(128, 64);
+let M, api, es, lastKey = null, loads = 0, sceneApp = null, redraws = 0, frames = 0, t0 = performance.now(), fps = 0, status = "connecting";
+const now = () => (performance.now() | 0) >>> 0;
+
+function paint() {
+  const px = new Uint16Array(M.HEAPU16.buffer, api.pixels(), 128 * 64), d = img.data;
+  for (let i = 0; i < px.length; i++) {
+    const c = px[i], o = i * 4;
+    d[o] = ((c >> 11) & 31) * 255 / 31; d[o + 1] = ((c >> 5) & 63) * 255 / 63; d[o + 2] = (c & 31) * 255 / 31; d[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+async function fetchMissing() {
+  const lines = api.missing().split("\n").filter(Boolean);
+  for (const l of lines) {
+    const [id, hash] = l.split("\t");
+    try {
+      const r = await fetch(`/asset/${id}?h=${Number(hash).toString(16)}`);
+      if (!r.ok) continue;
+      const b = new Uint8Array(await r.arrayBuffer()), p = M._malloc(b.length), s = M._malloc(id.length * 4 + 1);
+      M.HEAPU8.set(b, p); M.stringToUTF8(id, s, id.length * 4 + 1);
+      api.insert(s, Number(hash), p, b.length);
+      M._free(p); M._free(s);
+    } catch (e) { /* retried on the next scene */ }
+  }
+}
+
+function accept(text) {
+  let key;
+  try { const o = JSON.parse(text); key = JSON.stringify({ ...o, now_ms: 0, built_ms: 0 }); } catch (e) { return; }
+  if (key === lastKey && src.value !== "panel") return;      // a polled scene that has not changed must not restart the animations
+  if (api.load(text, now())) { lastKey = key; loads++; fetchMissing(); } else status = "scene rejected: " + api.error();
+}
+
+const src = $("src");
+function connect() {
+  if (es) es.close();
+  lastKey = null;
+  if (src.value === "panel") {
+    es = new EventSource("/stream?viewer=1");
+    es.addEventListener("scene", (e) => { status = "live"; accept(e.data); });
+    es.onerror = () => { status = "reconnecting"; };
+  } else {
+    es = null;
+    const poll = async () => { if (src.value === "panel") return; try { accept(await (await fetch("/scene.json?app=" + encodeURIComponent(src.value))).text()); } catch (e) {} };
+    poll();
+  }
+}
+src.onchange = connect; $("reload").onclick = connect;
+
+function loop() {
+  frames++;
+  if (api.render(now())) { redraws++; paint(); }
+  const t = performance.now();
+  if (t - t0 >= 1000) { fps = frames; frames = 0; t0 = t; }
+  requestAnimationFrame(loop);
+}
+setInterval(() => {
+  const ts = api.tickStats(), mn = ts >>> 16, mx = ts & 0xffff;
+  $("info").textContent = `${status} · scene #${loads} · ${fps} fps · ${redraws} redraws` + (ts ? ` · countdown tick ${mn}-${mx} ms` : "");
+  fetchMissing();
+}, 1000);
+
+(async () => {
+  M = await Pixelbricks();
+  api = {
+    load: M.cwrap("ws_load", "number", ["string", "number"]), error: M.cwrap("ws_error", "string", []),
+    render: M.cwrap("ws_render", "number", ["number"]), pixels: M.cwrap("ws_pixels", "number", []),
+    missing: M.cwrap("ws_missing", "string", []),
+    insert: M.cwrap("ws_insert", "number", ["number", "number", "number", "number"]), tickStats: M.cwrap("ws_tick_stats", "number", []),
+  };
+  try {
+    const apps = (await (await fetch("/api/apps")).json()).apps;
+    for (const a of apps) src.add(new Option(a, a));
+  } catch (e) {}
+  connect();
+  requestAnimationFrame(loop);
+})();
+</script>

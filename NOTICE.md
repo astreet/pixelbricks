@@ -1,0 +1,34 @@
+# Notices
+
+pixelbricks is MIT licensed (LICENSE). It builds on the following, under their own licences. Their notices travel with
+the firmware binary too: whoever passes on a built panel should pass this file on with it.
+
+## Compiled into the firmware and the simulators
+
+| What | Where | Licence |
+|---|---|---|
+| Adafruit GFX Library, including the classic 5x7 font (`glcdfont.c`, the `small` font) | fetched at build time | BSD, Adafruit Industries |
+| TomThumb 3x5 font (the `tiny` font) | via Adafruit GFX `Fonts/` | 3-clause BSD, Brian J. Swetland, Vassilii Khachaturov, Dan Marks |
+| SansBold 9 and 12 pt (the `medium` and `large` fonts): converted from Liberation Sans Bold 2.1.5 (Red Hat; based on Arimo, Google) by `sim/make_fonts.sh` | `firmware/lib/scene/fonts/` | SIL Open Font License 1.1 (`firmware/lib/scene/fonts/OFL.txt`); renamed, as the OFL asks of modified versions |
+| ArduinoJson | fetched at build time | MIT, Benoit Blanchon |
+| esp-hub75 (the panel driver) | fetched at build time | MIT, Stuart Parmenter |
+| Adafruit BusIO | pulled in by Adafruit GFX | MIT, Adafruit Industries |
+| QR Code generator library (qrcodegen) | `firmware/lib/qrcodegen/` | MIT, Project Nayuki |
+| Land and coastlines (`Land.h`, `Coast.h`) | generated from Natural Earth 1:50m | public domain |
+
+Algorithms implemented from their published descriptions (no code copied): Xiaolin Wu's anti-aliased lines.
+
+## Data the apps fetch (not shipped)
+
+| Source | Used for | Terms |
+|---|---|---|
+| Natural Earth 1:10m (land, coastline, rivers) | the weather map, built for your location by setup | public domain |
+| RainViewer | rain radar | free with attribution: "Radar data: RainViewer" |
+| Open-Meteo | rain forecast, place search | CC BY 4.0: "Weather data by Open-Meteo.com" |
+| National Weather Service (api.weather.gov) | US warnings and temperatures | US government work, public domain |
+| Met Office Weather DataHub (optional key) | UK forecast, temperatures, warnings | Met Office terms (Open Government Licence for most products) |
+| adsb.fi, adsb.lol | aircraft positions | adsb.fi: free for personal use; adsb.lol: ODbL |
+| adsbdb | flight routes | free API |
+| vradarserver standing-data | airport positions | see its repository |
+| FlightAware AeroAPI (optional key) | one flight's schedule, route and positions | FlightAware's terms |
+| postcodes.io | UK postcode search | free, Open Government Licence data |
