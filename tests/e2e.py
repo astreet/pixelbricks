@@ -399,7 +399,7 @@ def main():
         if a.firmware:
             pio = shutil.which("pio") or str(Path.home() / ".local/bin/pio")
             r = subprocess.run([pio, "run", "-d", str(tree / "firmware"), "-e", "app"], capture_output=True, text=True, timeout=1800)
-            check("firmware: builds", r.returncode == 0, r.stdout[-400:])
+            check("firmware: builds", r.returncode == 0, (r.stdout[-600:] + "\n" + r.stderr[-1500:]).strip())
             elf = tree / "firmware/.pio/build/app/firmware.elf"
             if elf.exists():
                 syms = subprocess.run(["strings", str(elf)], capture_output=True, text=True).stdout
