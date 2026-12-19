@@ -73,9 +73,9 @@ step "Firmware tools"
 if command -v pio >/dev/null || [[ -x $HOME/.local/bin/pio ]]; then
   print "   PlatformIO is installed"
 elif command -v uv >/dev/null; then
-  uv tool install platformio
+  uv tool install --python 3.13 platformio
 else
-  print "   Not installed (only needed to build firmware): brew install uv && uv tool install platformio"
+  print "   Not installed (only needed to build firmware): brew install uv && uv tool install --python 3.13 platformio"
 fi
 
 if (( ! SERVICE )); then

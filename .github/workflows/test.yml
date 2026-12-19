@@ -9,11 +9,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: PlatformIO
         run: |
           brew install uv
-          uv tool install platformio
+          uv tool install --python 3.13 platformio
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: End-to-end test
         run: python3 tests/e2e.py --public --no-service --firmware

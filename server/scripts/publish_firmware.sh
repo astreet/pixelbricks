@@ -7,7 +7,7 @@
 # Signing: the ECDSA P-256 key in ~/.config/pixelbricks/ota_key.pem (owner-only; the server makes it on first start). A
 # panel learns its public half when it is paired (docs/SETUP.md) and installs a download only if the signature checks
 # out, so nothing else on the network can put firmware on it. Keep the key private: a new key means pairing again.
-# PlatformIO: `pio` on the PATH, or ~/.local/bin/pio (`uv tool install platformio`).
+# PlatformIO: `pio` on the PATH, or ~/.local/bin/pio (`uv tool install --python 3.13 platformio`).
 set -euo pipefail
 ROOT=${0:A:h:h:h}
 KEY=~/.config/pixelbricks/ota_key.pem
@@ -19,7 +19,7 @@ if [[ ${1:-} == --bin ]]; then
   BIN=${2:?usage: publish_firmware.sh --bin FILE}
   [[ -f $BIN ]] || { print -u2 "no such file: $BIN"; exit 1; }
 else
-  [[ -x $PIO ]] || { print -u2 "PlatformIO is not installed: brew install uv && uv tool install platformio"; exit 1; }
+  [[ -x $PIO ]] || { print -u2 "PlatformIO is not installed: brew install uv && uv tool install --python 3.13 platformio"; exit 1; }
 fi
 
 if [[ ! -f $KEY ]]; then

@@ -22,7 +22,7 @@ to it. Running `./install.sh` again is safe; it keeps your settings, token and k
 
 A board straight from the box needs the firmware once over USB. After that, updates go over Wi-Fi (step 6).
 
-1. Install PlatformIO: `brew install uv && uv tool install platformio`.
+1. Install PlatformIO: `brew install uv && uv tool install --python 3.13 platformio`.
 2. **Power the board from USB only.** Never connect the Mac's USB while the panel's 5 V supply is on: the board does
    not keep the two apart (`hardware/pins.md`): with the board wired in, pull its 5V wire out first
    (`hardware/wiring-and-bench-power.md`).
