@@ -26,6 +26,7 @@ constexpr uint32_t JOIN_TIMEOUT_MS = 20000;    // a network entered on the setup
 constexpr uint32_t FAILED_SHOW_MS = 8000;      // "Couldn't join" stays up this long
 constexpr uint32_t DISCOVER_EVERY_MS = 10000;  // mDNS query interval while looking
 constexpr uint32_t PAIR_POLL_MS = 2000;
+constexpr uint32_t KEEP_SERVER_MS = 30000;     // a server that answered this recently is kept even if mDNS misses it
 constexpr uint32_t PAIRED_SHOW_MS = 3000;
 constexpr uint32_t LOST_AFTER_MS = 60000;      // paired, Wi-Fi up, no answer from the server for this long (and nothing shown yet)
 constexpr uint32_t ORPHAN_AFTER_MS = 180000;   // ... for this long: show a pairing code and let another Mac take the panel over
@@ -49,6 +50,7 @@ static char keyId[17] = "";                    // fingerprint of keyPem: the ser
 static char id[7] = "", apName[24] = "", code[7] = "";
 static volatile bool up = false, portalOn = false;
 static volatile int fails = 0, codeFails = 0, pairFailsTotal = 0;
+static uint32_t answeredMs = 0;                // link task only: when a server last answered a pairing poll
 static volatile uint32_t lastOkMs = 0, upSinceMs = 0, downSinceMs = 0, pairedAtMs = 0, holdStartMs = 0, holdMs = 0;
 enum class Join : uint8_t { Idle, Joining, Failed, Joined };
 static volatile Join join = Join::Idle;
@@ -251,6 +253,9 @@ static void wifiStep(uint32_t now) {
 static void discover() {
   int n = MDNS.queryService("pixelbricks", "tcp");
   Lock l;
+  // Multicast answers get lost. Without this one empty query made the panel forget a Mac it had just talked to, stop
+  // asking it for the pairing code, and show "No Mac yet" until a later query got through (80 s on one network).
+  if (n <= 0 && (nCands || nOthers) && answeredMs && millis() - answeredMs < KEEP_SERVER_MS) return;
   nCands = 0;
   nOthers = 0;
   for (int i = 0; i < n && nCands < MAX_CANDIDATES; i++) {
@@ -296,6 +301,7 @@ static bool pairPoll(const Candidate &c) {
   http.setTimeout(3000);
   http.begin(String("http://") + c.host + ":" + c.port + "/pair?panel=" + id + "&name=" + apName + "&fails=" + pairFailsTotal);
   if (http.GET() != 200) { http.end(); return false; }
+  answeredMs = millis() | 1;                      // never 0, which means "none yet"
   JsonDocument d;
   const bool parsed = !deserializeJson(d, http.getString());
   http.end();

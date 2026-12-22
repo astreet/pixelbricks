@@ -83,11 +83,13 @@ step "Panel simulator"
 $ROOT/sim/build.sh system:find $ROOT/sim/out/_build.png >/dev/null
 
 step "Firmware tools"
-if command -v pio >/dev/null || [[ -x $HOME/.local/bin/pio ]]; then
-  print "   PlatformIO is installed"
+source $ROOT/server/scripts/find_pio.sh
+if [[ -n $PIO ]]; then
+  print "   PlatformIO is installed ($PIO)"
 elif command -v uv >/dev/null; then
-  uv tool install --python 3.13 platformio
+  uv tool install --upgrade --python 3.13 platformio
 else
+  [[ -z $PIO_OLD ]] || print "   $PIO_OLD: the firmware needs PlatformIO 6.2.0 or newer."
   print "   Not installed (only needed to build firmware): brew install uv && uv tool install --python 3.13 platformio"
 fi
 
