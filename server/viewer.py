@@ -26,6 +26,7 @@ import json
 import mimetypes
 import os
 import platform
+import re
 import secrets
 import subprocess
 import sys
@@ -479,6 +480,8 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # keep the log readable: skip what is polled every second or so
         if self._quiet:
             return
+        # the Setup page asks for the phone link's QR code with the API token in the address: never write it to the log
+        args = tuple(re.sub(r"(?i)(token(?:=|%3d))[\w-]+", r"\1(hidden)", a) if isinstance(a, str) else a for a in args)
         super().log_message(fmt, *args)
 
 

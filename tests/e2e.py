@@ -393,6 +393,15 @@ def main():
             else:
                 check(f"screens: {screen} renders", ok, rr.stderr)
 
+        # ---- secrets stay out of the log --------------------------------------------------------------------------
+        if server_proc:
+            api_token = (conf / "api_token").read_text().strip()
+            srv.req("/api/setup/qr?text=" + urllib.request.quote(f"http://mac.local/#token={api_token}", safe=""), auth=True)
+            srv.req(f"/nothing?token={api_token}")
+            time.sleep(0.5)
+            log = (tmp / "server.log").read_text(errors="replace")
+            check("log: the API token is never written to it", api_token not in log and "(hidden)" in log)
+
         # ---- the setup network's page (firmware/lib/portal, built for the Mac) -----------------------------------
         page = tmp / "portal_page"
         rr = subprocess.run(["c++", "-std=c++17", "-I", str(tree / "firmware/lib/portal"), str(tree / "tests/portal_page.cpp"),
