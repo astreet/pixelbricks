@@ -20,13 +20,15 @@ API = "https://api.weather.gov"
 UA = {"User-Agent": "pixelbricks/0.1 (github.com/astreet/pixelbricks)", "Accept": "application/geo+json"}
 ALERTS_EVERY_S = 120
 OBS_EVERY_S = 20 * 60
+STATIONS = 4            # how many of the nearest stations to try
+FRESH_S = 60 * 60       # a station whose newest temperature is older than this is passed over for the next
 UPCOMING_S = 24 * 3600            # an alert that starts within a day is shown, marked "from"
 # NWS severities onto the panel's three warning colours
 LEVEL = {"Extreme": "RED", "Severe": "AMBER", "Moderate": "YELLOW", "Minor": "YELLOW"}
 RANK = {"RED": 3, "AMBER": 2, "YELLOW": 1}
 
 _lock = threading.Lock()
-_state = {"home": None, "us": None, "station": None, "alerts": None, "alerts_at": 0.0, "obs": None, "obs_at": 0.0,
+_state = {"home": None, "us": None, "stations": [], "station": None, "alerts": None, "alerts_at": 0.0, "obs": None, "obs_at": 0.0,
           "busy": False, "error": None}
 
 
@@ -44,26 +46,57 @@ def _t(s):
 
 
 def _point(lat, lon):
-    """(in the US, nearest station id) for home; (False, None) outside the US."""
+    """(in the US, the nearest few station ids) for home; (False, []) outside the US."""
     try:
         p = _get(f"/points/{lat:.4f},{lon:.4f}")
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            return False, None
+            return False, []
         raise
     st = _get(p["properties"]["observationStations"])
     feats = st.get("features") or []
-    return True, (feats[0]["properties"]["stationIdentifier"] if feats else None)
+    return True, [f["properties"]["stationIdentifier"] for f in feats[:STATIONS]]
+
+
+def _temps(station):
+    """[(reading time epoch, temperature C)] oldest first from one station."""
+    d = _get(f"/stations/{station}/observations?limit=48")
+    rows = []
+    for f in d.get("features") or []:
+        p = f.get("properties") or {}
+        v, t = (p.get("temperature") or {}).get("value"), _t(p.get("timestamp"))
+        if v is not None and t:
+            rows.append((t, float(v)))
+    return sorted(rows)
+
+
+def _readings(stations):
+    """(station id, its readings) from the nearest station that is up to date (some report hours late), else from the
+    one with the newest reading."""
+    best, failed = (None, []), None
+    for sid in stations:
+        try:
+            rows = _temps(sid)
+        except Exception as e:
+            failed = e
+            continue
+        if rows and (not best[1] or rows[-1][0] > best[1][-1][0]):
+            best = (sid, rows)
+        if rows and time.time() - rows[-1][0] <= FRESH_S:
+            break
+    if not best[1] and failed:
+        raise failed
+    return best
 
 
 def _refresh(lat, lon):
     try:
         with _lock:
-            home, us, station = _state["home"], _state["us"], _state["station"]
+            home, us, stations = _state["home"], _state["us"], _state["stations"]
         if home != (lat, lon):
-            us, station = _point(lat, lon)
+            us, stations = _point(lat, lon)
             with _lock:
-                _state.update(home=(lat, lon), us=us, station=station, alerts=None, obs=None, alerts_at=0.0, obs_at=0.0)
+                _state.update(home=(lat, lon), us=us, stations=stations, station=None, alerts=None, obs=None, alerts_at=0.0, obs_at=0.0)
         if not us:
             return
         now = time.time()
@@ -71,16 +104,10 @@ def _refresh(lat, lon):
             d = _get(f"/alerts/active?point={lat:.4f},{lon:.4f}")
             with _lock:
                 _state.update(alerts=d.get("features") or [], alerts_at=time.time())
-        if station and now - _state["obs_at"] > OBS_EVERY_S:
-            d = _get(f"/stations/{station}/observations?limit=48")
-            rows = []
-            for f in d.get("features") or []:
-                p = f.get("properties") or {}
-                v, t = (p.get("temperature") or {}).get("value"), _t(p.get("timestamp"))
-                if v is not None and t:
-                    rows.append((t, float(v)))
+        if stations and now - _state["obs_at"] > OBS_EVERY_S:
+            station, rows = _readings(stations)
             with _lock:
-                _state.update(obs=sorted(rows), obs_at=time.time())
+                _state.update(station=station, obs=rows, obs_at=time.time())
         with _lock:
             _state["error"] = None
     except Exception as e:      # keep what we had; try again next time
@@ -89,6 +116,14 @@ def _refresh(lat, lon):
     finally:
         with _lock:
             _state["busy"] = False
+
+
+def _current():
+    """Whether what is held is for the home set now (after a move it is the old town's until the new answers come)."""
+    try:
+        return _state["home"] == config.home()
+    except config.NotConfigured:
+        return False
 
 
 def _kick():
@@ -116,7 +151,7 @@ def at_home(now=None):
     _kick()
     now = now or time.time()
     with _lock:
-        feats = list(_state["alerts"] or [])
+        feats = list(_state["alerts"] or []) if _current() else []
     out = []
     for f in feats:
         p = f.get("properties") or {}
@@ -138,7 +173,7 @@ def observed_temps():
     answer yet)."""
     _kick()
     with _lock:
-        return list(_state["obs"]) if _state["obs"] else None
+        return list(_state["obs"]) if _state["obs"] and _current() else None
 
 
 def status():

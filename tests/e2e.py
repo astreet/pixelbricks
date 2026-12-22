@@ -245,6 +245,24 @@ def main():
             words = [n.get("text") for n in sc.get("nodes", [])]
             check("rain chart: has data with the Mac's clock in another zone",
                   code == 200 and "RAIN NEXT 2H" in words and "No data" not in words, str(words))
+
+            def radar_frames(wait_s=60, not_in=()):
+                for _ in range(wait_s):
+                    sc = srv.req("/scene.json?app=weather", timeout=40)[1]
+                    ids = {n["asset"] for n in sc.get("nodes", []) if n.get("type") == "image"}
+                    if ids and not ids & set(not_in):
+                        return ids
+                    time.sleep(1)
+                return set()
+
+            before = radar_frames()
+            srv.req("/api/setup", "POST", {"home": {"lat": 47.651, "lon": -122.3501, "name": "Fremont", "country": "US"},
+                                           "timezone": "America/Los_Angeles"}, auth=True)
+            after = radar_frames(wait_s=15, not_in=before)
+            check("location change: the radar is redrawn for the new place at once", before and after,
+                  f"{len(before)} frames before, {len(after)} new within 15 s")
+            srv.req("/api/setup", "POST", {"home": {k: place[k] for k in ("lat", "lon", "name", "country")},
+                                           "timezone": place["timezone"]}, auth=True)     # back, for what follows
         check("setup: changing needs the token", srv.req("/api/setup", "POST", {"units": None})[0] == 401)
 
         # ---- discovery ------------------------------------------------------------------------------------------

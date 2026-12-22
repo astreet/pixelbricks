@@ -206,37 +206,54 @@ def lwi(img):
 
 
 FRAMES = 13              # all the history RainViewer keeps: two hours at 10 minute steps
-_assets = {}             # frame time -> (asset id, hash)
+_assets = {}             # (map key, frame time) -> (asset id, hash)
 MAP_REV = 4              # bump when the base map or colours change so cached frames are redrawn
 _worker = {"thread": None}
+_wake = threading.Event()
+
+
+def _map_key():
+    """Short name for what the frames are drawn around: home, and its map files (built a little after a move). Frames
+    drawn for anything else are stale. None with no home set."""
+    try:
+        lat, lon = config.home()
+    except config.NotConfigured:
+        return None
+    parts = [f"{lat:.3f},{lon:.3f}"]
+    for kind in ("land", "coast", "rivers"):
+        f = mapdata.path(kind)
+        parts.append(str(f.stat().st_mtime) if f else "-")
+    return hashlib.sha1(" ".join(parts).encode()).hexdigest()[:6]
 
 
 def _frame_asset(t, host, path):
-    """Render one frame to assets/lwi/wx/t<time>.lwi (once) and return (asset id, content hash)."""
+    """Render one frame to assets/lwi/wx/t<time>...lwi (once) and return (asset id, content hash)."""
+    key = _map_key()
     with _lock:
-        hit = _assets.get(t)
+        hit = _assets.get((key, t))
     if hit:
         return hit
     blob = lwi(render(host, path))
-    asset_id = f"wx/t{t}r{MAP_REV}"
+    asset_id = f"wx/t{t}r{MAP_REV}-{key}"
     f = ROOT / "assets" / "lwi" / f"{asset_id}.lwi"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_bytes(blob)
     entry = (asset_id, hashlib.sha1(blob).hexdigest()[:8])
     with _lock:
-        _assets[t] = entry
+        _assets[(key, t)] = entry
     return entry
 
 
 def _prune(keep_times):
-    """Forget (and delete the files of) frames that have fallen out of RainViewer's two hour window."""
+    """Forget (and delete the files of) frames that have fallen out of RainViewer's two hour window, or were drawn for
+    another home or an older map."""
+    key = _map_key()
     with _lock:
-        stale = [t for t in _assets if t not in keep_times]
-        for t in stale:
-            del _assets[t]
-    for t in stale:
+        stale = [k for k in _assets if k[1] not in keep_times or k[0] != key]
+        gone = [_assets.pop(k)[0] for k in stale]
+    for asset_id in gone:
         try:
-            (ROOT / "assets" / "lwi" / "wx" / f"t{t}r{MAP_REV}.lwi").unlink()
+            (ROOT / "assets" / "lwi" / f"{asset_id}.lwi").unlink()
         except OSError:
             pass
 
@@ -252,7 +269,8 @@ def _keep_rendered():
             _prune({t for t, _ in fr})
         except Exception:
             pass
-        time.sleep(30)
+        _wake.wait(30)
+        _wake.clear()
 
 
 def rendered_frames():
@@ -263,8 +281,13 @@ def rendered_frames():
         th = threading.Thread(target=_keep_rendered, daemon=True, name="radar-frames")
         _worker["thread"] = th
         th.start()
+    key = _map_key()
     with _lock:
-        return [(t, *_assets[t]) for t in sorted(_assets)]
+        ready = [(t, *_assets[(k, t)]) for k, t in sorted(_assets, key=lambda x: x[1]) if k == key]
+        moved = not ready and bool(_assets)
+    if moved:                                    # the home or its map changed: draw again now, not in half a minute
+        _wake.set()
+    return ready
 
 
 FORECAST_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&minutely_15=precipitation"
@@ -274,8 +297,16 @@ FORECAST_H = 4
 _forecast = {"at": 0.0, "slots": None}
 
 
+def _only_for(cache, place, **empty):
+    """Empty a cache that was filled for somewhere else (the location changed)."""
+    with _lock:
+        if cache.get("place") != place:
+            cache.update(at=0.0, place=place, **empty)
+
+
 def forecast_slots():
     """[(start time 'HH:MM', mm in that quarter hour)] for the next four hours from Open-Meteo (free, no key), cached 10 minutes."""
+    _only_for(_forecast, (config.home(), config.timezone().key), slots=None, iso=None)
     with _lock:
         if _forecast["slots"] is not None and time.time() - _forecast["at"] < 600:
             return _forecast["slots"]
@@ -312,6 +343,7 @@ def metoffice_hourly():
     """[(step epoch seconds, rain rate mm/h, chance of rain %)] at the top of each hour from the Met Office, or None if there has
     never been an answer. After a failure the last good rows are kept and the call is retried after two minutes."""
     from datetime import datetime, timezone
+    _only_for(_mo, config.get("home"), rows=None, error=None)
     with _lock:
         age = time.time() - _mo["at"]
         if _mo["rows"] is not None and age < MO_TTL_S or _mo["error"] and age < 120:
@@ -364,6 +396,7 @@ def observed_temps():
     """[(reading time epoch, temperature C)] oldest first from the Met Office station, or None if there has never been an answer.
     Cached 30 minutes; after a failure the last good rows are kept and the call is retried after two minutes."""
     from datetime import datetime, timezone
+    _only_for(_obs, config.section("metoffice").get("obs_station"), rows=None, error=None)
     with _lock:
         age = time.time() - _obs["at"]
         if _obs["rows"] is not None and age < OBS_TTL_S or _obs["error"] and age < 120:
