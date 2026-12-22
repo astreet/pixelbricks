@@ -7,6 +7,7 @@ import sys
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import aeroapi  # noqa: E402
 import config  # noqa: E402
 import flight_tracker as tracker  # noqa: E402
 import scene as sb  # noqa: E402
@@ -85,9 +86,16 @@ def _shown(nodes, window, period):
 def flight_scene():
     now = time.time()
     s = tracker.current()
+    if not s and not aeroapi.available():       # say what is missing, on the panel itself
+        return {"v": 1, "bg": "#000000", "nodes": [
+            _text("hdr", 2, 2, "FLIGHT TRACKER", DIM),
+            _text("msg", 2, 14, "No API key", AMBER),
+            _text("how", 2, 28, "Add a FlightAware", WHITE),
+            _text("how2", 2, 38, "key on the Setup", WHITE),
+            _text("how3", 2, 48, "tab", WHITE)]}
     if not s:
         return {"v": 1, "bg": "#000000", "nodes": [
-            _text("hdr", 2, 2, "FLIGHT", DIM),
+            _text("hdr", 2, 2, "FLIGHT TRACKER", DIM),
             _text("msg", 2, 14, "No flight tracked", WHITE),
             _text("how", 2, 26, "Choose this app in the phone app and type a flight number under the preview", DIM, font="tiny")]}
     f = s["flight"]
@@ -132,3 +140,4 @@ def flight_scene():
 
 TTL = {"flight": 5}
 APPS = {"flight": flight_scene}
+TITLES = {"flight": "flight tracker"}

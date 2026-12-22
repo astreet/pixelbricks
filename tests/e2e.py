@@ -213,6 +213,10 @@ def main():
         check("first screen: weather, asking for the location", srv.req("/api/status")[1]["panel"]["app"] == "weather"
               and "location" in words.lower(), words[:200])
         check("apps: no made-up warning screens in a normal install", not any("/sim-" in a for a in apps), str(apps))
+        check("apps: the flight apps have their display names",
+              d.get("titles", {}).get("planes") == "flight radar" and d["titles"].get("flight") == "flight tracker", str(d.get("titles")))
+        words = " ".join(n.get("text", "") for n in srv.req("/scene.json?app=flight")[1].get("nodes", []))
+        check("flight tracker: says on the panel that the API key is missing", "No API key" in words, words[:120])
         check("apps: the public apps are there", {"weather", "planes", "flight", "off"} <= set(apps), str(apps))
         check("apps: the demo screens are not listed", not any(a.startswith("demo") for a in apps), str(apps))
         check("apps: the example app is not (examples load only when added to config)", "hello" not in apps)

@@ -15,6 +15,7 @@ import json
 import math
 import struct
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 import urllib.parse
 import urllib.request
@@ -172,11 +173,25 @@ def _to565(rgb):
     return c
 
 
+def _tile_range():
+    """(first x, last x, first y, last y) of the radar tiles the map covers."""
+    corners = [_merc(*_panel_to_latlon(x, y)) for x in (0, W) for y in (0, H)]
+    xs, ys = [int(c[0] // 256) for c in corners], [int(c[1] // 256) for c in corners]
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def _fetch_tiles(host, paths):
+    """Get the tiles of these frames a few at a time (one after another, a new location took ten seconds on a slow link)."""
+    x0, x1, y0, y1 = _tile_range()
+    wanted = [(host, path, x, y) for path in paths for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+    with ThreadPoolExecutor(4) as pool:
+        for job in [pool.submit(_tile, *a) for a in wanted]:
+            job.exception()                  # a failed one is asked for again when its frame is drawn
+
+
 def render(host, path):
     """128x64 RGB image: sea, coast in grey, rivers in dim blue, rain over it. Fetches the few tiles it needs."""
-    corners = [_merc(*_panel_to_latlon(x, y)) for x in (0, W) for y in (0, H)]
-    x0, x1 = int(min(c[0] for c in corners) // 256), int(max(c[0] for c in corners) // 256)
-    y0, y1 = int(min(c[1] for c in corners) // 256), int(max(c[1] for c in corners) // 256)
+    x0, x1, y0, y1 = _tile_range()
     mosaic = Image.new("RGBA", ((x1 - x0 + 1) * 256, (y1 - y0 + 1) * 256))
     for tx in range(x0, x1 + 1):
         for ty in range(y0, y1 + 1):
@@ -282,9 +297,12 @@ def _draw_set():
     # just moved: the new place's map is being built (a download the first time), so wait for it rather than draw twice
     if home != _shown["home"] and not all(mapdata.path(k) for k in ("land", "coast", "rivers")) \
             and time.time() - _shown["since"] < MAP_WAIT_S:
-        return 2
+        return 0.5
     fr, host = frames()
     ready, key = [], _map_key()
+    with _lock:
+        drawn = {t for k, t in _assets if k == key}
+    _fetch_tiles(host, [path for t, path in fr[-FRAMES:] if t not in drawn])
     for t, path in fr[-FRAMES:]:
         try:
             ready.append((t, *_frame_asset(t, host, path)))

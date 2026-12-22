@@ -50,7 +50,7 @@ def radar():
     try:
         planes = adsb.around(lat, lon, math.ceil(rng_nm) + 1)
     except adsb.Unavailable as e:
-        return sb.message_scene("PLANES", f"No flight data right now ({e})")
+        return sb.message_scene("FLIGHT RADAR", f"No flight data right now ({e})")
     planes = [p for p in planes if p["dst"] <= rng_nm]
     nodes = _ring("ring", R, 28, GRID) + _ring("half", R // 2, 16, GRID)
     nodes += [{"id": "n", "type": "text", "x": CX - 1, "y": 0, "font": "tiny", "text": "N", "color": DIM},
@@ -90,5 +90,6 @@ def radar():
 
 TTL = {"planes": 5}
 APPS = {"planes": radar}
+TITLES = {"planes": "flight radar"}
 STATUS = {"Flight data": lambda: [{"label": n, "state": "warn" if s["error"] else "good",
                                    "text": s["error"] or "ok"} for n, s in adsb.status().items()]}

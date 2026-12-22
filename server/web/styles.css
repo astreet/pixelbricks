@@ -68,3 +68,4 @@ label{white-space:nowrap}
 .pick li:first-child{border-top:0}
 .small{font-size:12px}
 
+a{color:inherit}

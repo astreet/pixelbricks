@@ -105,18 +105,21 @@ async function loadApps() {
   try {
     const r = await api("/api/apps");
     onPanel = r.panel;
-    if (!r.apps.includes(cur)) cur = r.apps.includes("weather") ? "weather" : r.apps[0];
+    // Off is not one of the apps: it has its own button.
+    const apps = r.apps.filter((a) => a !== "off");
+    if (!apps.includes(cur)) cur = apps.includes("weather") ? "weather" : apps[0];
     // Top row: one chip per main app (the first part of the name). Apps like "weather/chart" are variants of "weather" and
     // only appear in a second row once their main app is the one selected.
     const group = (a) => a.split("/")[0];
-    const groups = [...new Set(r.apps.map(group))];
-    const members = (g) => r.apps.filter((a) => group(a) === g);
+    const groups = [...new Set(apps.map(group))];
+    const members = (g) => apps.filter((a) => group(a) === g);
+    const title = (a) => (r.titles || {})[a] || a;
     const pick = (a) => { cur = a; store.set("app", cur); sceneKey = null; syncLive(); loadApps(); pollScene(); };
     // The list refreshes every few seconds: rewrite a row only when it changed, and keep where it was scrolled to, so a
     // swipe along it is not cut off and it does not jump back to the start.
     const fill = (el, html) => { if (el.innerHTML !== html) { const x = el.scrollLeft; el.innerHTML = html; el.scrollLeft = x; } };
     fill($("#chips"), groups.map((g) =>
-      `<button class="chip ${group(cur) === g ? "sel" : ""}" data-g="${esc(g)}" type="button">${esc(g)}${group(onPanel) === g ? '<span class="on">on panel</span>' : ""}</button>`).join(""));
+      `<button class="chip ${group(cur) === g ? "sel" : ""}" data-g="${esc(g)}" type="button">${esc(title(g))}${group(onPanel) === g ? '<span class="on">on panel</span>' : ""}</button>`).join(""));
     $("#chips").querySelectorAll(".chip").forEach((b) => (b.onclick = () => {
       const g = b.dataset.g;
       if (group(cur) !== g) pick(members(g).includes(g) ? g : members(g)[0]);
@@ -127,6 +130,8 @@ async function loadApps() {
       `<button class="chip sub ${a === cur ? "sel" : ""}" data-a="${esc(a)}" type="button">${esc(a === group(a) ? "main" : a.slice(group(a).length + 1))}${a === onPanel ? '<span class="on">on panel</span>' : ""}</button>`).join(""));
     $("#subchips").querySelectorAll(".chip").forEach((b) => (b.onclick = () => pick(b.dataset.a)));
     $("#send").disabled = cur === onPanel;
+    $("#off").disabled = onPanel === "off";
+    $("#off").textContent = onPanel === "off" ? "Panel is off" : "Turn panel off";
     PixelbricksUI.appListeners.forEach((fn) => { try { fn(cur); } catch (e) { console.error(e); } });
     const errs = Object.entries(r.errors).map(([f, e]) => f + ":\n" + e).join("\n");
     $("#errs").textContent = errs;
@@ -182,18 +187,19 @@ function askToken() {
     $("#token-cancel").onclick = () => done(null);
   });
 }
-async function sendToPanel() {
+async function sendToPanel(app = cur) {
   for (let attempt = 0; attempt < 2; attempt++) {
     let token = store.get("token", "");
     if (!token) { token = await askToken(); if (!token) return; store.set("token", token); }
-    const r = await fetch("/api/panel", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ app: cur }) });
-    if (r.ok) { $("#sendmsg").textContent = `Sent: panel shows ${cur} within a few seconds.`; loadApps(); return; }
+    const r = await fetch("/api/panel", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ app }) });
+    if (r.ok) { $("#sendmsg").textContent = app === "off" ? "Panel off." : `Sent: panel shows ${app} within a few seconds.`; loadApps(); return; }
     if (r.status === 401) { store.set("token", ""); $("#sendmsg").textContent = "Token rejected."; continue; }
     $("#sendmsg").textContent = "Failed (" + r.status + ")";
     return;
   }
 }
-$("#send").onclick = sendToPanel;
+$("#send").onclick = () => sendToPanel();
+$("#off").onclick = () => sendToPanel("off");
 
 // Full screen preview: the browser's own full screen (and landscape) where it allows it, else the stage just covers the
 // window (iPhone Safari has no full screen for pages). Tap the preview, or Escape, to leave.

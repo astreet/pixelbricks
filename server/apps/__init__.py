@@ -114,6 +114,11 @@ def registry():
     return {k: v for k, v in _merged("APPS").items() if shown(k)}
 
 
+def titles():
+    """{app name: the name the phone app shows for it}, from TITLES (without one it shows the app's name)."""
+    return _merged("TITLES")
+
+
 def ttl(app, default):
     return _merged("TTL").get(app, default)
 
