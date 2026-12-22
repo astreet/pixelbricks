@@ -132,7 +132,7 @@ def parse(r, home=None):
     a = {"hex": r.get("hex", ""), "callsign": (r.get("flight") or "").strip() or r.get("r") or r.get("hex", ""),
          "reg": r.get("r") or "", "type": r.get("t") or "", "lat": r["lat"], "lon": r["lon"],
          "alt": 0 if ground else (alt if isinstance(alt, (int, float)) else None), "ground": ground,
-         "gs": r.get("gs"), "track": r.get("track"), "rate": r.get("baro_rate"), "squawk": r.get("squawk") or "",
+         "gs": r.get("gs"), "track": r.get("track"), "category": r.get("category"), "type_name": (r.get("desc") or "").title(), "rate": r.get("baro_rate"), "squawk": r.get("squawk") or "",
          "age": r.get("seen_pos") or 0.0}
     if home:
         a["brg"], a["dst"] = bearing_distance(home[0], home[1], a["lat"], a["lon"])

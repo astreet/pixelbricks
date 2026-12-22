@@ -460,7 +460,7 @@ OBS_MAX_AGE_S = 90 * 60     # a reading more than this much older than a radar p
 def _sources():
     """The weather source modules: every lib/weather_*.py in a root (the ones in modules/, and your own). Each may have
     warnings() (the weather app's warning form), temps() ([(epoch, C)] measured near home, or None), hourly()
-    ([(epoch, mm/h, chance of rain %)], or None) and SETUP (its keys, for the Setup tab)."""
+    ([(epoch, mm/h, chance of rain %)], or None) and SETUP (its keys, in the weather app's settings)."""
     import apps
     return [importlib.import_module(n) for n in apps._libs() if n.startswith("weather_")]
 
@@ -481,14 +481,9 @@ def hourly():
     return _first("hourly")
 
 
-def setup_cards():
-    """What the sources want on the Setup tab: [SETUP], those whose "shown" says so."""
-    return [m.SETUP for m in _sources() if hasattr(m, "SETUP") and m.SETUP["shown"]()]
-
-
-def source_keys():
-    """{key file name: label} of every source, shown or not."""
-    return {k: v for m in _sources() for k, v in getattr(m, "SETUP", {}).get("keys", {}).items()}
+def source_settings():
+    """The settings sections the sources declare (SETUP), shown with the weather app's."""
+    return [m.SETUP for m in _sources() if hasattr(m, "SETUP")]
 
 
 def _readings():

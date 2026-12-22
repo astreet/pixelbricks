@@ -133,8 +133,9 @@ void systemOverlay(Adafruit_GFX &g, Screen s, const ScreenInfo &in) {
   if (s == Screen::WifiSetup) wifiQrText(text, sizeof text, in.apName);
   else snprintf(text, sizeof text, "%s", SETUP_URL);
   if (!qr.encode(text)) return;
-  const int side = (qr.size() + 2 * QR_QUIET) * QR_SCALE;
-  qr.draw(g, 2, (64 - side) / 2 & ~1, QR_SCALE, 0x0000, 0xFFFF, QR_QUIET);
+  // the longer setup address makes a bigger code: a thinner light border keeps it inside the 64 rows and clear of the text
+  const int quiet = qr.size() > 25 ? 1 : QR_QUIET, side = (qr.size() + 2 * quiet) * QR_SCALE;
+  qr.draw(g, quiet == 1 ? 0 : 2, (64 - side) / 2 & ~1, QR_SCALE, 0x0000, 0xFFFF, quiet);
 }
 
 } // namespace ui

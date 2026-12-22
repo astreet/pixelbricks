@@ -10,4 +10,5 @@ firmware/include/ota_pubkey.h
 sim/vendor/
 sim/out/
 server/data/
+assets/
 examples/apps/.hello_count

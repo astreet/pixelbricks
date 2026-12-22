@@ -446,15 +446,27 @@ def main():
         # ---- weather sources: the UK module's card, and a source of your own -------------------------------------
         def put_home(lat, lon, country, tz):
             srv.req("/api/setup", "POST", {"home": {"lat": lat, "lon": lon, "country": country}, "timezone": tz}, auth=True)
-            return [c["title"] for c in srv.req("/api/setup", auth=True)[1].get("cards", [])]
+            return [c["title"] for c in srv.req("/api/app-settings?app=weather", auth=True)[1].get("sections", [])]
 
         where = json.loads((conf / "config.json").read_text())
+        offered = set(srv.req("/api/apps")[1]["settings"])
+        check("app settings: the flight apps offer theirs", {"planes", "flight"} <= offered, str(offered))
         uk = put_home(51.5074, -0.1278, "GB", "Europe/London")
         check("weather sources: a UK location offers the Met Office keys", "Met Office (UK)" in uk, str(uk))
         code, d, _ = srv.req("/api/setup/key", "POST", {"name": "metoffice_nswws_key", "value": ""}, auth=True)
         check("weather sources: its keys can be saved and removed", code == 200, str(d))
         us = put_home(38.0293, -78.4767, "US", "America/New_York")
         check("weather sources: a US location doesn't", us == [], str(us))
+        code, _, _ = srv.req("/api/app-settings", "POST", {"app": "planes", "index": 0, "values": {"from": "SW", "to": "NW", "max_up": "70"}}, auth=True)
+        fields = {f["name"]: f["value"] for f in srv.req("/api/app-settings?app=planes", auth=True)[1]["sections"][0]["fields"]}
+        check("app settings: the window you see is saved", code == 200 and fields["from"] == "SW" and fields["max_up"] == 70, str(fields))
+        check("app settings: nonsense is refused",
+              srv.req("/api/app-settings", "POST", {"app": "planes", "index": 0, "values": {"from": "nowhere"}}, auth=True)[0] == 400)
+        check("app settings: changing needs the token",
+              srv.req("/api/app-settings", "POST", {"app": "planes", "index": 0, "values": {}})[0] == 401)
+        r = subprocess.run([str(tree / ".venv/bin/python3") if (tree / ".venv").is_dir() else "/usr/bin/python3",
+                            str(tree / "tests/radar_screens.py")], env=env, capture_output=True, text=True, timeout=60)
+        check("flight radar: the card, the window and the map draw", r.returncode == 0, (r.stdout + r.stderr)[-400:])
         mine_src = tmp / "my-source" / "lib"
         mine_src.mkdir(parents=True)
         (mine_src / "weather_test.py").write_text(
@@ -525,7 +537,7 @@ def main():
             if ok and screen in ("wifi", "find") and shutil.which("swift"):
                 qr = subprocess.run(["swift", str(HERE / "qr_read.swift"), str(out)], capture_output=True, text=True, timeout=180)
                 text = qr.stdout.strip()
-                ok = text == want_qr if want_qr else text.upper().startswith("HTTPS://GITHUB.COM/")
+                ok = text == want_qr if want_qr else text == "https://github.com/astreet/pixelbricks/tree/main/new"
                 check(f"screens: {screen} QR code reads", ok, text)
             else:
                 check(f"screens: {screen} renders", ok, rr.stderr)

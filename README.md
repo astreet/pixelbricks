@@ -1,6 +1,6 @@
 # pixelbricks
 
-**Got a panel and want to set it up? Start with [docs/NEW_PANEL.md](docs/NEW_PANEL.md).**
+**Got a panel and want to set it up? Start with [new/](new/).**
 
 Apps for a 128 x 64 LED panel, written in Python on your Mac and live on the panel a second after you save. The panel
 never needs a reflash for a new app.

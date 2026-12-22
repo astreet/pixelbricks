@@ -120,6 +120,25 @@ def titles():
     return _merged("TITLES")
 
 
+def all_settings():
+    """{app name: [settings section]}: the SETTINGS of apps, and the weather sources' own (under "weather"). A section
+    is {"title", "note", "keys": {file name: label}, "section": config name, "fields": [{"name", "label", "type":
+    "choice" | "number", ...}], "shown": fn?} (docs/PLUGINS.md)."""
+    out = {}
+    for m in _modules():
+        for app, sections in getattr(m, "SETTINGS", {}).items():
+            out.setdefault(app, []).extend(sections)
+    import weather
+    out.setdefault("weather", []).extend(weather.source_settings())
+    return out
+
+
+def settings():
+    """The sections to offer now, for the apps on show."""
+    out = {a: [s for s in v if s.get("shown", lambda: True)()] for a, v in all_settings().items() if shown(a)}
+    return {a: v for a, v in out.items() if v}
+
+
 def ttl(app, default):
     return _merged("TTL").get(app, default)
 

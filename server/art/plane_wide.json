@@ -1,0 +1,32 @@
+{
+ "name": "plane_wide",
+ "w": 17,
+ "h": 9,
+ "mode": "mask",
+ "status": "submitted",
+ "note": "Airliner seen from the ground at a low angle, flying to the RIGHT (nose on the right); I mirror it for planes flying left. One colour (lit or off). Twin-aisle widebody (777, 787, A330, A350): noticeably longer and fatter.",
+ "rows": [
+  "....111..........",
+  "1.....111........",
+  "11.....111.......",
+  "1111111111111111.",
+  "11111111111111111",
+  "..111111111111111",
+  ".......111.......",
+  "......111........",
+  "....111.........."
+ ],
+ "palette": {
+  "1": "#ff9600",
+  "2": "#6e4100",
+  "3": "#e6e6e6",
+  "4": "#ff2828",
+  "5": "#ffdc00",
+  "6": "#00d26a",
+  "7": "#00d2ff",
+  "8": "#3060ff",
+  "9": "#ff40c0"
+ },
+ "requested_at": 1792957172.747356,
+ "updated_at": 1793572623.619366
+}

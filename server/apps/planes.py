@@ -1,12 +1,14 @@
-"""Flight radar: the plane you could look up and see, or a radar of what is around when there is none.
+"""Flight radar: the plane you can look up and see, or a map of what is around when there is none.
 
-With a plane in sight, a card about it: flight and airline, the route in big letters, type and distance, height and speed,
-where to look, and a compass ruler showing its bearing among the others. Otherwise the aircraft around home on a map,
-north up, moving between updates, with the nearest major airport marked.
+A card about the plane: airline logo, flight, route in big letters, type and distance, height and speed, where to look,
+and a strip of sky with its silhouette flying where it is. Otherwise the aircraft around home on a map, north up, moving
+between updates, with the nearest major airport marked.
 
-Positions come from the free ADS-B feeds over the internet (server/adsb.py), so no antenna is needed: what you see is
-whatever the volunteer receivers near you hear. Routes come from adsbdb when it knows the callsign; airports from
-Natural Earth. Distances follow the units setting.
+Which plane gets a card: until you say what you can see (the app's settings), one flying more or less overhead. With your
+window set (which way it looks and how high), a plane inside it, the strip is the view out of it, and the map shows it.
+
+Positions come from the free ADS-B feeds over the internet (server/adsb.py), so no antenna is needed. Routes come from
+adsbdb when it knows the callsign; airports from Natural Earth. Distances follow the units setting.
 """
 import math
 import pathlib
@@ -15,18 +17,47 @@ import threading
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import adsb  # noqa: E402
+import airline_logos  # noqa: E402
 import config  # noqa: E402
 import mapdata  # noqa: E402
+import planeart  # noqa: E402
 import scene as sb  # noqa: E402
 
-AMBER, WHITE, DIM, LOOK = "#ff9600", "#e6e6e6", "#8c6400", "#ffdc00"
-DOT, FAINT, RING = "#ffb44a", "#8a5200", "#3c2400"
+AMBER, WHITE, DIM, LOOK = "#ff9600", "#e6e6e6", "#6e4100", "#ffdc00"
+DOT, FAINT = "#ffb44a", "#8a5200"
 W, RIGHT = 128, 127                    # RIGHT: a right-aligned box ends here, its ink 2 px from the edge
 CX, CY, R = 96, 32, 30                 # the radar map: centre and radius
+STRIP_TOP, STRIP_BOTTOM = 53, 63       # rows of the card's strip of sky
+LOGO = 31
 NM_KM, FT_M = 1.852, 0.3048
-SIGHT_DEG = 10                         # lower than this above the horizon, buildings and haze usually hide it
+OVERHEAD_DEG = 45                      # with no window set: this high up counts as flying overhead
+WINDOW_KM = 30                         # with a window set: further off than this is too small to see
 STICK_DEG = 8                          # the plane on the card is kept until another is this much higher
 AIRPORT_MAX_KM = 40                    # a major airport this close is brought onto the map
+POINTS = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
+
+SETTINGS = {"planes": [{
+    "title": "What you can see",
+    "note": "Say which way your window looks and the card shows planes you can see from it, flying across that view. "
+            "Leave both directions unset to get a card only for planes passing overhead.",
+    "section": "planes",
+    "fields": [{"name": "from", "label": "Left edge of the view (direction)", "type": "choice", "choices": list(POINTS)},
+               {"name": "to", "label": "Right edge of the view (direction)", "type": "choice", "choices": list(POINTS)},
+               {"name": "min_up", "label": "Lowest you can see (degrees up)", "type": "number", "min": 0, "max": 80, "default": 5},
+               {"name": "max_up", "label": "Highest you can see (degrees up)", "type": "number", "min": 10, "max": 90, "default": 60}],
+}]}
+
+
+def window():
+    """(first bearing, width in degrees, lowest, highest elevation) of the view set in the settings, or None."""
+    c = config.section("planes")
+    try:
+        lo, hi = POINTS.index(c["from"]) * 22.5, POINTS.index(c["to"]) * 22.5
+    except (KeyError, ValueError):
+        return None
+    low, high = float(c.get("min_up") if c.get("min_up") is not None else 5), float(c.get("max_up") or 60)
+    return lo, (hi - lo) % 360 or 360, min(low, high), max(low, high)
+
 
 _picked = {"hex": None}
 _airports = {"list": None, "loading": False}
@@ -71,9 +102,19 @@ def elevation(p):
     return math.degrees(math.atan2((p.get("alt") or 0) * FT_M, max(p["dst"], 0.01) * NM_KM * 1000))
 
 
-def pick(planes, look_km):
-    """The plane to show a card for: the highest in the sky of those in sight, not swapping for one barely higher."""
-    seen = [p for p in planes if not p["ground"] and p["dst"] * NM_KM <= look_km and elevation(p) >= SIGHT_DEG]
+def in_view(p, view):
+    """Whether aircraft p would get a card: inside the window if one is set, else overhead."""
+    if p["ground"] or p.get("alt") is None:
+        return False
+    if view is None:
+        return elevation(p) >= OVERHEAD_DEG
+    start, width, low, high = view
+    return (p["brg"] - start) % 360 <= width and low <= elevation(p) <= high and p["dst"] * NM_KM <= WINDOW_KM
+
+
+def pick(planes, view):
+    """The plane to show a card for: the highest in the sky of those in view, not swapping for one barely higher."""
+    seen = [p for p in planes if in_view(p, view)]
     if not seen:
         _picked["hex"] = None
         return None
@@ -86,22 +127,30 @@ def pick(planes, look_km):
 
 
 def _compass(brg):
-    return ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")[int((brg % 360) / 22.5 + 0.5) % 16]
+    return POINTS[int((brg % 360) / 22.5 + 0.5) % 16]
 
 
 def _text(id_, x, y, text, color, w=0, font="small", align="left"):
+    """Text whose first lit pixel lands on column x; too long for its box, it scrolls."""
+    if align == "left" and text:
+        x -= sb.left_bearing(font, text[0])
+        if w:
+            w += sb.left_bearing(font, text[0])
     w = w or sb.text_width(font, text)
     n = {"id": id_, "type": "text", "x": x, "y": y, "w": w, "font": font, "text": text, "color": color}
-    if align != "left":
-        n["align"] = align
     if sb.text_width(font, text) > w:
-        n.pop("align", None)
         n.update(overflow="scroll", mode="bounce", speed_px_s=12, pause_ms=1500)
+    elif align != "left":
+        n["align"] = align
     return n
 
 
 def _rect(id_, x, y, w, h, fill):
     return {"id": id_, "type": "rect", "x": x, "y": y, "w": w, "h": h, "fill": fill}
+
+
+def _route_width(origin, dest):
+    return sb.text_width("medium", origin) + 2 + 9 + 2 + sb.text_width("medium", dest)
 
 
 def _route(origin, dest, x, y):
@@ -116,50 +165,87 @@ def _route(origin, dest, x, y):
             {"id": "to", "type": "text", "x": ax + 11, "y": y, "font": "medium", "text": dest, "color": WHITE}]
 
 
-def card_scene(p, route, others):
+def _sky_strip(p, others, view):
+    """The strip at the foot of the card: the view out of the window (the whole horizon without one), bearing across and
+    height up, the plane's silhouette flying the way it goes, the others as dots."""
+    start, width, low, high = view or (0, 360, 0, 90)
+    column = lambda brg: (brg - start) % 360 / width * (W - 1)
+    base = STRIP_BOTTOM - 1
+    row = lambda elev, span: base - round((min(max(elev, low), high) - low) * span / (high - low or 1))
+    nodes = [{"id": "horizon", "type": "line", "x": 0, "y": STRIP_BOTTOM, "x2": W - 1, "y2": STRIP_BOTTOM, "color": DIM}]
+    for i, o in enumerate(o for o in others if o["hex"] != p["hex"] and not o["ground"] and (o["brg"] - start) % 360 <= width):
+        y = row(elevation(o), base - STRIP_TOP - 2)
+        nodes.append(_rect(f"other{i}", max(0, min(W - 2, round(column(o["brg"])) - 1)), y - 1, 2, 2, FAINT))
+    kind = planeart.kind(p)
+    gw, gh = planeart.size(kind)
+    exact = column(p["brg"])
+    x = max(0, min(W - gw, round(exact) - gw // 2))
+    y = max(STRIP_TOP, min(STRIP_BOTTOM - gh, row(elevation(p), base - STRIP_TOP) - gh // 2))
+    heading_right = math.sin(math.radians((p.get("track") or 0) - p["brg"])) > 0
+    glyph = planeart.nodes(kind, x, y, DOT, flip=not heading_right)
+    if p.get("gs") and p.get("track") is not None and 0 < x < W - gw:      # it crosses the sky between updates
+        omega = p["gs"] * NM_KM * math.sin(math.radians(p["track"] - p["brg"])) / 3600 / max(p["dst"] * NM_KM, 0.5)
+        for n in glyph:
+            n["vx_px_s"] = round(math.degrees(omega) * (W - 1) / width, 2)
+    if view is None:                                                       # no window: say which way is which
+        nodes += [_text(f"point{i}", x_, 57, name, DIM, font="tiny") for i, (x_, name) in
+                  enumerate(((0, "N"), (31, "E"), (62, "S"), (94, "W"), (124, "N")))]
+    return nodes + glyph
+
+
+def card_scene(p, route, others, view=None):
     _, per_unit, unit = _units()
+    logo = airline_logos.lookup(p["callsign"])
+    x0 = 2 + LOGO + 2 if logo else 2
+    room = RIGHT - x0
     callsign = (route or {}).get("flight") or p["callsign"]
-    nodes = [_text("callsign", 2, 2, callsign, AMBER, w=54)]
-    if route and route.get("airline"):
-        nodes.append(_text("airline", 58, 2, route["airline"], DIM, w=RIGHT - 58, align="right"))
-    if route:
-        nodes += _route(route["origin"]["iata"], route["dest"]["iata"], 2, 10)
+    airline = (route or {}).get("airline") or ""
+    kind = p.get("type_name") or p.get("type") or ""
+    nodes = []
+    if logo:
+        nodes.append({"id": "logo", "type": "image", "x": 2, "y": 2, "w": LOGO, "h": LOGO, "asset": logo[0], "hash": logo[1]})
+        nodes.append(_text("callsign", x0, 2, callsign, AMBER, w=room))
     else:
-        nodes.append(_text("type.big", 2, 10, p["type"] or p["callsign"], WHITE, w=124, font="medium"))
-    nodes.append(_text("type", 2, 26, (p["type"] if route else "route unknown") or "", DIM, w=80))
-    nodes.append(_text("dist", RIGHT - 44, 26, f"{p['dst'] * NM_KM / per_unit:.1f}{unit}", DIM, w=44, align="right"))
+        nodes.append(_text("callsign", x0, 2, callsign, AMBER, w=54))
+        if airline:
+            nodes.append(_text("airline", 58, 2, airline, DIM, w=RIGHT - 58, align="right"))
+    if route and _route_width(route["origin"]["iata"], route["dest"]["iata"]) <= room:
+        nodes += _route(route["origin"]["iata"], route["dest"]["iata"], x0, 10)
+        detail = kind
+    elif route:                                        # codes too wide for the big font beside the logo
+        nodes.append(_text("route", x0, 14, f"{route['origin']['iata']}>{route['dest']['iata']}", WHITE, w=room))
+        detail = kind
+    else:
+        nodes.append(_text("headline", x0, 14, kind or p["callsign"], WHITE, w=room))
+        detail = "route unknown"
+    nodes.append(_text("detail", x0, 26, detail, DIM, w=RIGHT - 38 - x0))
+    nodes.append(_text("dist", RIGHT - 36, 26, f"{p['dst'] * NM_KM / per_unit:.1f}{unit}", DIM, w=36, align="right"))
     rate = p.get("rate") or 0
     arrow = "\x19" if rate < -300 else "\x18" if rate > 300 else "="          # the font's down and up arrows
     stats = [f"{25 * round(p['alt'] / 25):,}ft"] if p.get("alt") is not None else []
     if p.get("gs") is not None:
         stats.append(f"{5 * round(p['gs'] / 5)}kt{arrow}")
     nodes.append(_text("stats", 2, 35, " ".join(stats), AMBER, w=124))
-    nodes.append(_text("look", 2, 44, f"Look {_compass(p['brg'])}, {round(elevation(p))} deg up", LOOK, w=124))
-    # the compass ruler: north at both ends, this plane's bearing marked, the others as dots
-    column = lambda brg: 2 + round((brg % 360) / 360 * 123)
-    nodes.append(_rect("ruler", 2, 56, 124, 1, RING))
-    for i, (deg, name) in enumerate(((0, "N"), (90, "E"), (180, "S"), (270, "W"), (360, "N"))):
-        x = 2 + round(deg / 360 * 123)
-        nodes.append(_rect(f"tick{i}", x, 57, 1, 1, RING))
-        nodes.append(_text(f"point{i}", max(2, min(RIGHT - 4, x - 1)), 58, name, DIM, font="tiny"))
-    for i, o in enumerate(o for o in others if o["hex"] != p["hex"] and not o["ground"]):
-        nodes.append(_rect(f"other{i}", min(124, column(o["brg"])), 53, 2, 2, FAINT))
-    x = column(p["brg"])
-    for row, half in enumerate((3, 2, 1, 0)):                                # a triangle pointing down at the ruler
-        nodes.append(_rect(f"mark{row}", max(0, x - half), 52 + row, min(W, x + half + 1) - max(0, x - half), 1, DOT))
+    up = elevation(p)
+    look = f"Overhead, {p['dst'] * NM_KM / per_unit:.1f}{unit}" if up >= 70 else f"Look {_compass(p['brg'])}, {round(up)} deg up"
+    nodes.append(_text("look", 2, 44, look, LOOK, w=124))
+    if up < 70 or view:
+        nodes += _sky_strip(p, others, view)
     return {"v": 1, "bg": "#000000", "nodes": nodes}
 
 
-def radar_scene(planes, airport, range_km):
-    _, per_unit, unit = _units()
+def radar_scene(planes, airport, range_km, view=None):
     scale = R / range_km
     air = sum(not p["ground"] for p in planes)
-    nodes = [_text("title", 2, 2, "FLIGHTS", DIM, w=60),
-             _text("count", 2, 12, f"{air} nearby" if air else "none up", WHITE, w=60),
-             _text("range", 2, 57, f"{round(range_km / per_unit)} {unit} out", DIM, font="tiny")]
-    points = [(CX + R * math.sin(math.radians(a)), CY - R * math.cos(math.radians(a))) for a in range(0, 361, 15)]
-    nodes += [{"id": f"ring{i}", "type": "line", "x": round(a[0]), "y": round(a[1]), "x2": round(b[0]), "y2": round(b[1]),
-               "color": RING} for i, (a, b) in enumerate(zip(points, points[1:]))]
+    nodes = [_text("title", 2, 2, "FLIGHTS", DIM, w=60), _text("count", 2, 10, f"{air} nearby", WHITE, w=60)]
+    edge = lambda brg, r: (round(CX + r * math.sin(math.radians(brg))), round(CY - r * math.cos(math.radians(brg))))
+    if view:                                           # what you can see: two edges and an arc, as far as planes are picked
+        start, width = view[0], view[1]
+        reach = min(R, WINDOW_KM * scale)
+        arc = [edge(start + width * k / 8, reach) for k in range(9)]
+        sides = [] if width >= 360 else [((CX, CY), edge(start, R)), ((CX, CY), edge(start + width, R))]
+        for i, (a, b) in enumerate(sides + list(zip(arc, arc[1:]))):
+            nodes.append({"id": f"sight{i}", "type": "line", "x": a[0], "y": a[1], "x2": b[0], "y2": b[1], "color": FAINT})
     at = lambda brg, km: (CX + km * math.sin(math.radians(brg)) * scale, CY - km * math.cos(math.radians(brg)) * scale)
     if airport:
         code, km, brg = airport
@@ -185,17 +271,19 @@ def radar_scene(planes, airport, range_km):
 
 def radar():
     lat, lon = config.home()
-    look_km = _units()[0]
+    view = window()
     airport = nearest_airport(lat, lon)
-    range_km = max(look_km, airport[1] * 1.15) if airport else look_km
+    range_km = max(_units()[0], airport[1] * 1.15) if airport else _units()[0]
+    if view:
+        range_km = max(range_km, WINDOW_KM)
     try:
         planes = adsb.around(lat, lon, math.ceil(range_km / NM_KM) + 1)
     except adsb.Unavailable as e:
         return sb.message_scene("FLIGHT RADAR", f"No flight data right now ({e})")
-    best = pick(planes, look_km)
+    best = pick(planes, view)
     if best:
-        return card_scene(best, adsb.route(best), planes)
-    return radar_scene(planes, airport, range_km)
+        return card_scene(best, adsb.route(best), planes, view)
+    return radar_scene(planes, airport, range_km, view)
 
 
 TTL = {"planes": 5}

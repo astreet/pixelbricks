@@ -12,20 +12,15 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import apps
 import config
 import pixelbricks
 import mapdata
 import pairing
 import simbin
-import weather
 from pixelbricks import HttpError, Route
 
 UA = {"User-Agent": pixelbricks.USER_AGENT}
-KEYS = {   # file name -> (card it is listed on, what it is for); all optional
-    "aeroapi_key": ("flightaware", "AeroAPI key (flight tracking)"),
-}
-
-
 def _get(url, headers=None):
     return pixelbricks.get_json(url, {**UA, **(headers or {})})
 
@@ -81,10 +76,6 @@ def state(req):
         "timezone": c.get("timezone"),
         "units": config.units(),
         "schedule": c.get("schedule"),
-        "keys": [{"name": k, "group": g, "label": v, "set": (config.DIR / k).exists()} for k, (g, v) in KEYS.items()],
-        "cards": [{"title": c["title"], "note": c["note"],
-                   "keys": [{"name": k, "label": v, "set": (config.DIR / k).exists()} for k, v in c["keys"].items()]}
-                  for c in weather.setup_cards()],
         "phone_url": _phone_url(req),
     }
 
@@ -192,7 +183,7 @@ def set_key(req):
     """Store (or with an empty value, remove) one of the optional keys."""
     b = req.json()
     name, value = b.get("name"), (b.get("value") or "").strip()
-    labels = {**{k: v for k, (_, v) in KEYS.items()}, **weather.source_keys()}
+    labels = {k: v for sections in apps.all_settings().values() for sec in sections for k, v in sec.get("keys", {}).items()}
     if name not in labels:
         raise HttpError(400, "unknown key")
     f = config.DIR / name
@@ -206,6 +197,47 @@ def set_key(req):
         tmp.write_text(value + "\n")
         tmp.replace(f)
     pixelbricks.log_event(f"Key {'removed' if not value else 'saved'}: {labels[name]}")
+    return {"ok": True}
+
+
+def app_settings(req):
+    """An app's settings, with what is set now (keys only as set or not)."""
+    out = []
+    for sec in apps.settings().get(req.query.get("app", ""), []):
+        have = config.section(sec["section"]) if sec.get("section") else {}
+        out.append({"title": sec["title"], "note": sec.get("note", ""),
+                    "keys": [{"name": k, "label": v, "set": (config.DIR / k).exists()} for k, v in sec.get("keys", {}).items()],
+                    "fields": [{**f, "value": have.get(f["name"])} for f in sec.get("fields", [])]})
+    return {"sections": out}
+
+
+def save_app_settings(req):
+    """Save the fields of one section: {"app", "index", "values": {name: value, "" or null to unset}}."""
+    b = req.json()
+    app, index, values = b.get("app", ""), b.get("index"), b.get("values") or {}
+    sections = apps.settings().get(app, [])
+    if not isinstance(index, int) or not 0 <= index < len(sections) or not sections[index].get("section"):
+        raise HttpError(400, "no such settings")
+    sec = sections[index]
+    have = dict(config.section(sec["section"]))
+    for f in sec.get("fields", []):
+        if f["name"] not in values:
+            continue
+        v = values[f["name"]]
+        if v in (None, ""):
+            have.pop(f["name"], None)
+        elif f["type"] == "choice" and v in f["choices"]:
+            have[f["name"]] = v
+        elif f["type"] == "number":
+            try:
+                have[f["name"]] = min(f.get("max", 1e9), max(f.get("min", -1e9), float(v)))
+            except (TypeError, ValueError):
+                raise HttpError(400, f"{f['label']}: a number")
+        else:
+            raise HttpError(400, f"{f['label']}: not one of the choices")
+    config.update(**{sec["section"]: have})
+    pixelbricks.invalidate(app)
+    pixelbricks.log_event(f"Settings changed: {sec['title']}")
     return {"ok": True}
 
 
@@ -228,5 +260,7 @@ ROUTES = [
     Route("GET", r"^/api/setup/places$", places, auth=True),
     Route("POST", r"^/api/setup$", save),
     Route("POST", r"^/api/setup/key$", set_key),
+    Route("GET", r"^/api/app-settings$", app_settings, auth=True),
+    Route("POST", r"^/api/app-settings$", save_app_settings),
     Route("GET", r"^/api/setup/qr$", qr, auth=True),
 ]

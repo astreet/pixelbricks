@@ -408,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, f.read_bytes(), "application/octet-stream", cache="public, max-age=3600")
             elif u.path == "/api/apps":
                 reg = apps.registry()
-                self._send(200, json.dumps({"apps": sorted(reg), "titles": apps.titles(), "panel": panel_app(), "errors": apps.errors}).encode())
+                self._send(200, json.dumps({"apps": sorted(reg), "titles": apps.titles(), "settings": sorted(apps.settings()), "panel": panel_app(), "errors": apps.errors}).encode())
             elif u.path == "/api/status":
                 self._quiet = True
                 self._send(200, json.dumps(status()).encode())

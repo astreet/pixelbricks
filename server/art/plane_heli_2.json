@@ -1,0 +1,29 @@
+{
+ "name": "plane_heli_2",
+ "w": 9,
+ "h": 6,
+ "mode": "mask",
+ "status": "submitted",
+ "note": "Helicopter, rotor frame 2 (frame 1 is plane_heli; they alternate every 120 ms). Draw the same helicopter in the same place and change only the rotor: e.g. frame 1 a long blade line, frame 2 a short one or a gap, so it flickers like it is spinning. Add plane_heli_3 etc. if you want more frames.",
+ "rows": [
+  ".....1...",
+  "1.1111111",
+  ".1...1...",
+  "11111111.",
+  ".11111111",
+  "...111111"
+ ],
+ "palette": {
+  "1": "#ff9600",
+  "2": "#6e4100",
+  "3": "#e6e6e6",
+  "4": "#ff2828",
+  "5": "#ffdc00",
+  "6": "#00d26a",
+  "7": "#00d2ff",
+  "8": "#3060ff",
+  "9": "#ff40c0"
+ },
+ "requested_at": 1793573330.2705421,
+ "updated_at": 1793574088.2605262
+}

@@ -5,7 +5,7 @@ namespace ui {
 
 bool Qr::encode(const char *text) {
   // encodeText picks the densest mode the text allows: all upper case, digits and " $%*+-./:" go in alphanumeric
-  // mode, which fits a 38-character URL in a 25 x 25 code (small enough for the panel at 2 LEDs per module)
+  // mode; the lower-case setup address goes in byte mode, a 29 x 29 code: the largest that fits at 2 LEDs a module
   ok_ = strlen(text) < sizeof tmp_ &&
         qrcodegen_encodeText(text, tmp_, qr_, qrcodegen_Ecc_LOW, qrcodegen_VERSION_MIN, MAX_VERSION, qrcodegen_Mask_AUTO, true);
   return ok_;

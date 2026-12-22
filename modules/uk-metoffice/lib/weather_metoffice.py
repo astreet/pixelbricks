@@ -1,5 +1,5 @@
 """The UK's Met Office: warnings (metwarn.py), an hourly rain forecast and station temperatures, each with its own free
-DataHub key, entered on the Setup tab (the card appears when the location is in the UK). Without keys it does nothing.
+DataHub key, entered in the weather app's settings (offered when the location is in the UK). Without keys it does nothing.
 
 A weather source module (docs/PLUGINS.md): the weather app uses every lib/weather_*.py it finds.
 """
@@ -130,7 +130,7 @@ def hourly():
     return metoffice_hourly() if _in_uk() and MO_KEY_FILE.exists() else None
 
 
-# What the Setup tab shows for this source. "shown": only for a location in the UK (or once keys are there).
+# What the weather app's settings show for this source. "shown": only for a location in the UK (or once keys are there).
 SETUP = {
     "title": "Met Office (UK)",
     "note": "Optional: UK weather warnings, temperature readings and the chance of rain. The keys are free from the "

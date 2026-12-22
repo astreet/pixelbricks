@@ -1,0 +1,29 @@
+{
+ "name": "plane_heli",
+ "w": 9,
+ "h": 6,
+ "mode": "mask",
+ "status": "submitted",
+ "note": "Helicopter seen from the ground at a low angle, flying to the RIGHT (nose on the right); I mirror it for ones flying left. One colour. Same canvas as plane_narrow (police and air-ambulance helicopters fly low and close, so they look about that size): main rotor as a line across the top, cabin, tail boom, tail rotor.",
+ "rows": [
+  "....1..1.",
+  ".1...11..",
+  "111.111..",
+  "11111111.",
+  "..1111111",
+  "...111111"
+ ],
+ "palette": {
+  "1": "#ff9600",
+  "2": "#6e4100",
+  "3": "#e6e6e6",
+  "4": "#ff2828",
+  "5": "#ffdc00",
+  "6": "#00d26a",
+  "7": "#00d2ff",
+  "8": "#3060ff",
+  "9": "#ff40c0"
+ },
+ "requested_at": 1793573251.001645,
+ "updated_at": 1793574088.260397
+}

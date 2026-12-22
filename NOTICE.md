@@ -33,6 +33,7 @@ None of this data is in the repository: the server fetches it while the apps run
 | Met Office Weather DataHub (optional keys, `modules/uk-metoffice/`) | UK warnings, temperatures, chance of rain | Met Office DataHub terms (Open Government Licence for most products) |
 | adsb.fi, adsb.lol | aircraft positions | adsb.fi: free for personal use; adsb.lol: ODbL |
 | adsbdb | flight routes | free API |
+| Jxck-S/airline-logos | airline logos on the flight radar, fetched while it runs (none are in this repository) | airline trademarks, gathered under a fair-use notice; private display |
 | vradarserver standing-data | airport positions | see its repository |
 | FlightAware AeroAPI (optional key) | one flight's schedule, route and positions | FlightAware's terms |
 | OpenStreetMap Nominatim | address search on the Setup tab (what you type is sent to it) | ODbL: © OpenStreetMap contributors; at most one search a second |

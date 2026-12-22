@@ -1,0 +1,30 @@
+{
+ "name": "plane_narrow",
+ "w": 13,
+ "h": 7,
+ "mode": "mask",
+ "status": "submitted",
+ "note": "A320/737-size airliner seen from the ground, flying to the RIGHT (nose on the right); I mirror it for planes flying left. One colour.",
+ "rows": [
+  "....1........",
+  "1...11.......",
+  "11...11......",
+  "111111111111.",
+  ".111111111111",
+  ".....11......",
+  "....11......."
+ ],
+ "palette": {
+  "1": "#ff9600",
+  "2": "#6e4100",
+  "3": "#e6e6e6",
+  "4": "#ff2828",
+  "5": "#ffdc00",
+  "6": "#00d26a",
+  "7": "#00d2ff",
+  "8": "#3060ff",
+  "9": "#ff40c0"
+ },
+ "requested_at": 1792956992.730752,
+ "updated_at": 1793571906.4177122
+}

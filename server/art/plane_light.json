@@ -1,0 +1,28 @@
+{
+ "name": "plane_light",
+ "w": 9,
+ "h": 5,
+ "mode": "mask",
+ "status": "submitted",
+ "note": "Airliner seen from the ground at a low angle, flying to the RIGHT (nose on the right); I mirror it for planes flying left. One colour (lit or off). Small private jet or light aircraft.",
+ "rows": [
+  "..11.....",
+  "1..11....",
+  "11111111.",
+  ".11111111",
+  "....11..."
+ ],
+ "palette": {
+  "1": "#ff9600",
+  "2": "#6e4100",
+  "3": "#e6e6e6",
+  "4": "#ff2828",
+  "5": "#ffdc00",
+  "6": "#00d26a",
+  "7": "#00d2ff",
+  "8": "#3060ff",
+  "9": "#ff40c0"
+ },
+ "requested_at": 1792957172.747062,
+ "updated_at": 1793572257.050147
+}

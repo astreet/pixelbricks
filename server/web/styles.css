@@ -69,3 +69,13 @@ label{white-space:nowrap}
 .small{font-size:12px}
 
 a{color:inherit}
+.link{background:none;border:0;padding:0 0 10px;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+#appsettings .card{margin-bottom:12px}
+#appsettings h2{margin:0 0 6px;font-size:15px}
+#appsettings .set{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:8px 0}
+#appsettings .set select,#appsettings .set input{width:110px}
+#appsettings .key{display:block;margin-top:10px}
+#appsettings .row{display:flex;gap:8px;margin-top:6px}
+#appsettings .row input{flex:1;min-width:0}
+#appsettings .note:empty{display:none}
+#appsettings select{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}

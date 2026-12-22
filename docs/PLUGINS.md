@@ -134,6 +134,19 @@ The phone sends the token as `Authorization: Bearer <token>`; `PixelbricksUI.aut
 If you share a plugin, say where anything you copied came from (a comment at the top of the file), and include the
 licence of any font or data it ships with.
 
+## App settings
+
+An app can have its own settings: `SETTINGS = {"my-app": [section, ...]}` next to `APPS`. The phone app then shows a
+"Settings" link under the app. A section is
+
+```python
+{"title": "What you can see", "note": "...",
+ "section": "my-app",                      # where the fields are saved: config.section("my-app")
+ "fields": [{"name": "from", "label": "Direction", "type": "choice", "choices": ["N", "E", "S", "W"]},
+            {"name": "max_up", "label": "Degrees up", "type": "number", "min": 0, "max": 90, "default": 60}],
+ "keys": {"my_api_key": "API key"}}        # secrets: files in the config directory, shown only as set or not
+```
+
 ## Weather sources
 
 The weather app gets warnings and temperatures for the US itself (National Weather Service). Other places come from a
@@ -143,8 +156,7 @@ The weather app gets warnings and temperatures for the US itself (National Weath
   "to": epoch or None, "active": bool}]` (or `"types": ["RAIN"]` in place of `"label"`);
 - `temps()`: `[(epoch, °C)]` measured near home, oldest first, or `None`;
 - `hourly()`: `[(epoch, mm per hour, chance of rain %)]`, or `None`;
-- `SETUP`: `{"title", "note", "keys": {file name: label}, "shown": fn}`, a card on the Setup tab for its keys (saved in
-  the config directory).
+- `SETUP`: `{"title", "note", "keys": {file name: label}, "shown": fn}`, a section of the weather app's settings (its keys).
 
 A source returns nothing when it has nothing for where the panel is. The repo ships `modules/uk-metoffice/` (the UK);
 each folder in `modules/` is a root that is always loaded.

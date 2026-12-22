@@ -28,11 +28,10 @@ struct ScreenInfo {
   int holdMs = 0;         // HoldBoot: how long the button has been held
 };
 
-// Where "No server" sends people (its QR code). Upper case so it fits the smallest code: GitHub ignores case in names.
-// An override must stay upper case (A-Z, 0-9, " $%*+-./:") and short (up to 47 characters): anything else needs a
-// bigger code, taller than the panel.
+// Where "No server" sends people (its QR code): the folder whose README is the setup guide, its prompt first. A short
+// path, because a longer address makes a code too big for the panel (53 bytes is the limit at 2 px a square).
 #ifndef PIXELBRICKS_SETUP_URL
-#define PIXELBRICKS_SETUP_URL "HTTPS://GITHUB.COM/ASTREET/PIXELBRICKS"
+#define PIXELBRICKS_SETUP_URL "https://github.com/astreet/pixelbricks/tree/main/new"
 #endif
 constexpr const char *SETUP_URL = PIXELBRICKS_SETUP_URL;
 

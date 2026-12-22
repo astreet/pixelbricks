@@ -91,8 +91,8 @@ def flight_scene():
             _text("hdr", 2, 2, "FLIGHT TRACKER", DIM),
             _text("msg", 2, 14, "No API key", AMBER),
             _text("how", 2, 28, "Add a FlightAware", WHITE),
-            _text("how2", 2, 38, "key on the Setup", WHITE),
-            _text("how3", 2, 48, "tab", WHITE)]}
+            _text("how2", 2, 38, "key in this app's", WHITE),
+            _text("how3", 2, 48, "settings", WHITE)]}
     if not s:
         return {"v": 1, "bg": "#000000", "nodes": [
             _text("hdr", 2, 2, "FLIGHT TRACKER", DIM),
@@ -141,3 +141,10 @@ def flight_scene():
 TTL = {"flight": 5}
 APPS = {"flight": flight_scene}
 TITLES = {"flight": "flight tracker"}
+SETTINGS = {"flight": [{
+    "title": "FlightAware",
+    "note": "The tracker follows one flight (schedule, route, arrival time). The key is from FlightAware AeroAPI "
+            "(flightaware.com/aeroapi/portal): the Personal tier has no monthly fee and includes a few dollars of calls a "
+            "month (signing up may ask for a card). Calls stop at $5 a month. It stays on this computer.",
+    "keys": {"aeroapi_key": "AeroAPI key"},
+}]}

@@ -100,6 +100,48 @@ function setView(v) {
   else if (PixelbricksUI.tabs[v] && PixelbricksUI.tabs[v].show) PixelbricksUI.tabs[v].show();
 }
 
+// ---- each app's own settings -----------------------------------------------------------------------------------------
+// An app with SETTINGS (server side) gets a "Settings" link under its chip; the form is made from what it declares.
+const appSettings = (() => {
+  let app = null, open = false;
+  const panel = () => $("#appsettings"), btn = () => $("#appset-btn");
+  function offer(name, has) {
+    if (name !== app) { app = name; open = false; panel().classList.add("hidden"); panel().innerHTML = ""; }
+    btn().classList.toggle("hidden", !has);
+    btn().textContent = open ? "Close settings" : "Settings";
+    btn().onclick = () => { open = !open; panel().classList.toggle("hidden", !open); btn().textContent = open ? "Close settings" : "Settings"; if (open) render(); };
+  }
+  async function save(path, body, note) {
+    try { if (await authApi(path, { method: "POST", body: JSON.stringify(body) })) note.textContent = "Saved."; }
+    catch (e) { note.textContent = e.message; }
+  }
+  async function render() {
+    let d;
+    try { d = await authApi("/api/app-settings?app=" + encodeURIComponent(app)); } catch (e) { panel().textContent = e.message; return; }
+    if (!d) return;                                      // the token prompt was cancelled
+    const field = (f) => `<label class="set"><span>${esc(f.label)}</span>` + (f.type === "choice"
+      ? `<select name="${esc(f.name)}"><option value="">not set</option>${f.choices.map((c) => `<option${c === f.value ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>`
+      : `<input type="number" name="${esc(f.name)}" min="${f.min}" max="${f.max}" placeholder="${esc(f.default ?? "")}" value="${esc(f.value ?? "")}">`) + "</label>";
+    panel().innerHTML = d.sections.map((s, i) => `<section class="card" data-i="${i}"><h2>${esc(s.title)}</h2><p class="dim small">${esc(s.note)}</p>
+      ${s.fields.length ? `<form class="fields">${s.fields.map(field).join("")}<button class="btn" type="submit">Save</button></form>` : ""}
+      ${s.keys.map((k) => `<form class="key" data-name="${esc(k.name)}"><span>${esc(k.label)} <span class="${k.set ? "good" : "dim"} small">${k.set ? "set" : "not set"}</span></span>
+        <span class="row"><input type="password" autocomplete="off" placeholder="${k.set ? "Replace key" : "Paste key"}"><button class="btn ghost" type="submit">Save</button>${k.set ? '<button class="btn ghost" type="button" data-clear>Remove</button>' : ""}</span></form>`).join("")}
+      <p class="dim small note"></p></section>`).join("");
+    panel().querySelectorAll("section").forEach((sec) => {
+      const note = sec.querySelector(".note"), i = +sec.dataset.i;
+      const fields = sec.querySelector("form.fields");
+      if (fields) fields.onsubmit = (e) => { e.preventDefault(); save("/api/app-settings", { app, index: i, values: Object.fromEntries(new FormData(fields)) }, note); };
+      sec.querySelectorAll("form.key").forEach((f) => {
+        const send = async (value) => { await save("/api/setup/key", { name: f.dataset.name, value }, note); render(); };
+        f.onsubmit = (e) => { e.preventDefault(); send(f.querySelector("input").value); };
+        const clr = f.querySelector("[data-clear]");
+        if (clr) clr.onclick = () => send("");
+      });
+    });
+  }
+  return { offer };
+})();
+
 // ---- preview ---------------------------------------------------------------------------------------------------------
 async function loadApps() {
   try {
@@ -129,6 +171,7 @@ async function loadApps() {
     fill($("#subchips"), subs.length < 2 ? "" : subs.map((a) =>
       `<button class="chip sub ${a === cur ? "sel" : ""}" data-a="${esc(a)}" type="button">${esc(a === group(a) ? "main" : a.slice(group(a).length + 1))}${a === onPanel ? '<span class="on">on panel</span>' : ""}</button>`).join(""));
     $("#subchips").querySelectorAll(".chip").forEach((b) => (b.onclick = () => pick(b.dataset.a)));
+    appSettings.offer(group(cur), (r.settings || []).includes(group(cur)));
     $("#send").disabled = cur === onPanel;
     $("#off").disabled = onPanel === "off";
     $("#off").textContent = onPanel === "off" ? "Panel is off" : "Turn panel off";

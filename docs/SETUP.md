@@ -61,9 +61,9 @@ On the Setup page:
 - **Units**: change them if you like.
 - **Night**: optional hours when the panel is off.
 - **US warnings**: in the US, weather warnings and temperatures come from the National Weather Service with no key.
-- **Met Office (UK)**: with a UK location, a card for its free keys (from datahub.metoffice.gov.uk): warnings,
-  temperature readings and the chance of rain.
-- **FlightAware**: optional, for the flight app (following one flight). The planes app needs no key.
+
+- **Each app's settings** are on its own page (Apps tab, **Settings** under the app): the flight radar's view from your
+  window, the flight tracker's FlightAware key, and in the UK the weather app's free Met Office keys.
 - **Your phone**: scan the code (on the same Wi-Fi) to open the app on your phone, allowed to change things. Add it to
   the home screen.
 
