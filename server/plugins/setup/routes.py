@@ -1,8 +1,8 @@
 """The setup tab's endpoints: pair a panel, set where it is and what it shows, and connect a phone.
 
-Searches go to free services that need no key: Open-Meteo's geocoder (places anywhere, with their time zone) and
-postcodes.io (UK postcodes). The Met Office keys are optional and stored as files next to
-config.json; their values are never sent back.
+Searches go to free services that need no key: OpenStreetMap's Nominatim (addresses, postcodes and places; only when
+Search is pressed, as its rules ask) and Open-Meteo (each result's time zone, and places if Nominatim has nothing). The
+optional FlightAware key is stored as a file next to config.json; its value is never sent back.
 """
 import json
 import re
@@ -19,12 +19,8 @@ import pairing
 import simbin
 from pixelbricks import HttpError, Route
 
-UA = {"User-Agent": "pixelbricks/0.1 (setup)"}
-POSTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$", re.I)
+UA = {"User-Agent": pixelbricks.USER_AGENT}
 KEYS = {   # file name -> (card it is listed on, what it is for); all optional
-    "metoffice_sitespecific_key": ("metoffice", "Hourly rain forecast (Site-Specific)"),
-    "metoffice_landobs_key": ("metoffice", "Temperature readings (Land Observations)"),
-    "metoffice_nswws_key": ("metoffice", "Weather warnings (NSWWS)"),
     "aeroapi_key": ("flightaware", "AeroAPI key (flight tracking)"),
 }
 
@@ -84,32 +80,52 @@ def state(req):
         "timezone": c.get("timezone"),
         "units": config.units(),
         "schedule": c.get("schedule"),
-        "metoffice": c.get("metoffice"),
         "keys": [{"name": k, "group": g, "label": v, "set": (config.DIR / k).exists()} for k, (g, v) in KEYS.items()],
         "phone_url": _phone_url(req),
     }
 
 
-def places(req):
-    """Places matching q: a UK postcode, or a town or city anywhere."""
-    q = (req.query.get("q") or "").strip()
-    if len(q) < 2:
-        return {"places": []}
-    if POSTCODE.match(q):
-        d = _get("https://api.postcodes.io/postcodes/" + urllib.parse.quote(q))
-        r = d and d.get("result")
-        if not r or r.get("latitude") is None:
-            return {"places": []}
-        name = ", ".join(x for x in (r.get("postcode"), r.get("admin_district")) if x)
-        # postcodes.io only covers the UK, so the time zone is the UK's
-        return {"places": [{"name": name, "lat": r["latitude"], "lon": r["longitude"], "timezone": "Europe/London", "country": "GB"}]}
+def _timezone(lat, lon):
+    d = _get(f"https://api.open-meteo.com/v1/forecast?latitude={lat:.4f}&longitude={lon:.4f}&timezone=auto&forecast_days=1")
+    return (d or {}).get("timezone")
+
+
+def _addresses(q):
+    """Nominatim's answers for an address, postcode or place name, as places."""
+    found = _get("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=en&q="
+                 + urllib.parse.quote(q))
+    out = []
+    for r in found or []:
+        a = r.get("address") or {}
+        street = " ".join(x for x in (a.get("house_number"), a.get("road")) if x)
+        town = next((a[k] for k in ("city", "town", "village", "hamlet", "municipality", "county") if a.get(k)), None)
+        label = ", ".join(dict.fromkeys(x for x in (street, town or r.get("name"), a.get("state"), a.get("country")) if x))
+        lat, lon = float(r["lat"]), float(r["lon"])
+        out.append({"name": label, "lat": lat, "lon": lon, "timezone": _timezone(lat, lon),
+                    "country": (a.get("country_code") or "").upper() or None})
+    return out
+
+
+def _towns(q):
     d = _get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=" + urllib.parse.quote(q))
     out = []
     for r in (d or {}).get("results") or []:
         label = ", ".join(x for x in (r.get("name"), r.get("admin1"), r.get("country")) if x)
         out.append({"name": label, "lat": r["latitude"], "lon": r["longitude"], "timezone": r.get("timezone"),
                     "country": r.get("country_code")})
-    return {"places": out}
+    return out
+
+
+def places(req):
+    """Places matching q: a street address, a postcode, or a town or city, anywhere."""
+    q = (req.query.get("q") or "").strip()
+    if len(q) < 2:
+        return {"places": []}
+    try:
+        out = _addresses(q)
+    except (HttpError, OSError, ValueError, KeyError):
+        out = []
+    return {"places": out or _towns(q)}
 
 
 def _time(v):
@@ -148,8 +164,6 @@ def save(req):
     if "schedule" in b:
         s = b["schedule"]
         out["schedule"] = None if s is None else {"off": _time(s.get("off")), "on": _time(s.get("on"))}
-    if "home" in out and (config.DIR / "metoffice_landobs_key").exists():
-        out["metoffice"] = {**config.section("metoffice"), **_nearest_obs(out["home"])}
     config.update(**out)
     pixelbricks.log_event("Settings changed: " + ", ".join(sorted(out)))
     if "home" in out:
@@ -164,17 +178,6 @@ def _build_map():
         pixelbricks.invalidate("weather")
     except Exception as e:
         pixelbricks.log_event(f"Weather map not built: {e}")
-
-
-def _nearest_obs(home):
-    """The Met Office observing station nearest home ({} if it cannot be found now)."""
-    try:
-        key = (config.DIR / "metoffice_landobs_key").read_text().strip()
-        d = _get(f"https://data.hub.api.metoffice.gov.uk/observation-land/1/nearest?lat={home['lat']:.2f}&lon={home['lon']:.2f}",
-                 {"apikey": key})
-        return {"obs_station": d[0]["geohash"]} if d else {}
-    except (HttpError, OSError, KeyError, IndexError, TypeError):
-        return {}
 
 
 def set_key(req):
@@ -193,8 +196,6 @@ def set_key(req):
         tmp.touch(mode=0o600)
         tmp.write_text(value + "\n")
         tmp.replace(f)
-        if name == "metoffice_landobs_key" and config.get("home"):
-            config.update(metoffice={**config.section("metoffice"), **_nearest_obs(config.get("home"))})
     pixelbricks.log_event(f"Key {'removed' if not value else 'saved'}: {KEYS[name][1]}")
     return {"ok": True}
 

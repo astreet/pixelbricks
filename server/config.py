@@ -3,11 +3,10 @@ one home lives here, not in the code: where it is, its timezone, units, the nigh
 plugin directories to load (private apps and tabs that are not part of the public repo).
 
     {
-      "home": {"lat": 51.5, "lon": -0.12},           # where the panel is: the weather map's centre
-      "timezone": "Europe/London",
+      "home": {"lat": 40.71, "lon": -74.0},           # where the panel is: the weather map's centre
+      "timezone": "America/New_York",
       "default_app": "weather",                       # shown when nothing else is chosen
       "units": {"temp": "C", "clock": "24h"},          # or "F" and "12h" (set from the location's country)
-      "metoffice": {"obs_station": "..."},            # optional; the keys are files in the same directory
       "schedule": {"off": "00:00", "on": "09:00"},    # optional; omit to leave the panel on
       "extra": ["~/path/to/private"]                  # optional; each may hold apps/, lib/ and plugins/
     }

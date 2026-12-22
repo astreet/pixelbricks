@@ -28,9 +28,8 @@ None of this data is in the repository: the server fetches it while the apps run
 | RainViewer | rain radar | free with attribution: "Radar data: RainViewer" |
 | Open-Meteo | rain forecast, place search | CC BY 4.0: "Weather data by Open-Meteo.com" |
 | National Weather Service (api.weather.gov) | US warnings and temperatures | US government work, public domain |
-| Met Office Weather DataHub (optional key) | UK forecast, temperatures, warnings | Met Office terms (Open Government Licence for most products) |
 | adsb.fi, adsb.lol | aircraft positions | adsb.fi: free for personal use; adsb.lol: ODbL |
 | adsbdb | flight routes | free API |
 | vradarserver standing-data | airport positions | see its repository |
 | FlightAware AeroAPI (optional key) | one flight's schedule, route and positions | FlightAware's terms |
-| postcodes.io | UK postcode search | free, Open Government Licence data |
+| OpenStreetMap Nominatim | address search on the Setup tab (what you type is sent to it) | ODbL: © OpenStreetMap contributors; at most one search a second |

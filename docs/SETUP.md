@@ -57,13 +57,11 @@ Mac, and only talks to this Mac. Nobody else on the network can pair it without 
 ## 5. Settings
 
 On the Setup page:
-- **Location**: a town, city or UK postcode. The weather map is centred here (its coastline and rivers are fetched once,
+- **Location**: a street address, a postcode, or a town or city. The weather map is centred here (its coastline and rivers are fetched once,
   about 30 MB), times use its time zone, and the units follow its country (°F, a 12-hour clock and miles in the US).
 - **Units**: change them if you like.
 - **Night**: optional hours when the panel is off.
-- **Met Office**: optional, UK only, free keys from the [Weather DataHub](https://datahub.metoffice.gov.uk/) for rain
-  forecasts, temperature readings and warnings. In the US, warnings and temperatures come from the National Weather
-  Service with no key.
+- **US warnings**: in the US, weather warnings and temperatures come from the National Weather Service with no key.
 - **FlightAware**: optional, for the flight app (following one flight). The planes app needs no key.
 - **Your phone**: scan the code (on the same Wi-Fi) to open the app on your phone, allowed to change things. Add it to
   the home screen.

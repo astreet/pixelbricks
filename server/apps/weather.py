@@ -1,6 +1,6 @@
 """Weather: rain radar centred on home. A full-panel map (coast, rivers and rain, drawn by server/weather.py), a white 2x2
 dot for us, the time of the radar frame, the measured temperature, a scale bar (10 km or 5 mi) and the weather warnings
-in force: the Met Office's in the UK (with a key), the National Weather Service's in the US (no key needed)."""
+in force: the National Weather Service's in the US (no key needed), and those from a root's own source (weather.py)."""
 import pathlib
 import sys
 import time
@@ -8,7 +8,6 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import config  # noqa: E402
 import scene as sb  # noqa: E402
-import metwarn  # noqa: E402
 import nws  # noqa: E402
 import weather as data  # noqa: E402
 
@@ -32,7 +31,7 @@ HOLD_S = 2.5      # the newest frame (now) is held longer before the loop restar
 
 def _warning_lines(warns):
     """One line per weather type of each warning, most severe first, e.g. 'AMBER: WIND TO 00:35' or 'RED: RAIN FROM 21:35'
-    (Met Office), or the event's own name, 'WINTER STORM WARNING TO 6:00PM' (NWS). A line too long for the panel scrolls.
+    (a local source), or the event's own name, 'WINTER STORM WARNING TO 6:00PM' (NWS). A line too long for the panel scrolls.
     More than MAX_LINES lines ends with a real count of the rest."""
     clock = _frame_clock
     lines = []
@@ -55,7 +54,7 @@ MINI_BOX_X, MINI_BOX_Y = 66, 54                            # black box: 3 px lef
 
 
 def _mini_chart(now, om, mo):
-    """The short two-hour rain chart for the radar screen: no text, just bars (Open-Meteo) and dashes (Met Office) on a dimmed patch of the map,
+    """The short two-hour rain chart for the radar screen: no text, just bars (Open-Meteo) and dashes (a local forecast's) on a dimmed patch of the map,
     with ticks at now, +1 h and +2 h under the baseline."""
     box_w, box_h = data.W - MINI_BOX_X, data.H - MINI_BOX_Y
     out = [{"id": "mc.box", "type": "dim", "x": MINI_BOX_X, "y": MINI_BOX_Y, "w": box_w, "h": box_h, "amount": DIM_AMOUNT},
@@ -111,7 +110,7 @@ def radar_scene(warns=None):
         om = data.forecast_series()
     except Exception:
         om = None
-    mo = data.metoffice_hourly()
+    mo = data.hourly()
     if om or mo:
         # Bottom right: the short two-hour chart on a dark tint, no text in it. To its left, on the legend's row, the Met
         # Office's chance of rain: the highest among its hourly steps in the next two hours.
@@ -122,7 +121,7 @@ def radar_scene(warns=None):
             left = 2 + bar + 2 + sb.text_width("tiny", bar_label) + 4
             nodes.append({"id": "prob", "type": "text", "x": left, "y": data.H - 7, "w": MINI_BOX_X + 1 - left, "font": "tiny",
                           "align": "right", "text": f"Rain {max(probs)}%", "color": DIM})
-    # Met Office warnings that cover home go in the top right corner, one line each: coloured text on a dark tint over the map
+    # Warnings that cover home go in the top right corner, one line each: coloured text on a dark tint over the map
     # (the radar clock and temperature are hidden only if a warning would run into them).
     warns = _warnings() if warns is None else warns     # (the simulated-warning apps pass their own)
     if warns:
@@ -143,7 +142,7 @@ def radar_scene(warns=None):
 
 # ---- rain chart: the next two hours -------------------------------------------------------------------------------------
 # x is time from now to +2 h (112 px, so 14 px per quarter hour), y is rain rate in mm/h (10 px per mm/h, up to 4).
-# Blue bars: Open-Meteo, every quarter hour (mm in the quarter x 4 = mm/h). White dashes: the Met Office's hourly rate, one per
+# Blue bars: Open-Meteo, every quarter hour (mm in the quarter x 4 = mm/h). White dashes: a local forecast's hourly rate, one per
 # hourly step that falls inside the window. They are different models and the chart simply shows both.
 PX0, PX1 = 12, 124                 # plot area x range, 112 px = 2 h
 BASE_Y, PX_PER_MMH, MAX_MMH = 52, 10, 4
@@ -151,7 +150,7 @@ CHART_BLUE, GRID = "#008cff", "#2a1800"
 
 
 def _rain_marks(now, om, mo, x0, x1, base_y, px_per_mmh, max_h):
-    """Nodes for the two forecasts over the next two hours inside [x0, x1): the Met Office as solid white columns, its hourly rate
+    """Nodes for the two forecasts over the next two hours inside [x0, x1): a local forecast as solid white columns, its hourly rate
     held across its whole hour, and blue bars from Open-Meteo (quarter-hour mm x 4 = mm/h) in front. Both stand on the baseline
     side by side with no gaps and are cut off at max_h px (at least 1 px when there is any rain). Zero rain draws nothing."""
     px = lambda t: x0 + (t - now) / 7200 * (x1 - x0)
@@ -178,7 +177,7 @@ def chart_scene():
         om = data.forecast_series()
     except Exception:
         pass
-    mo = data.metoffice_hourly()
+    mo = data.hourly()
     if not om and not mo:
         return {"v": 1, "bg": "#000000", "nodes": [
             {"id": "t", "type": "text", "x": 2, "y": 2, "font": "tiny", "text": "RAIN NEXT 2H", "color": DIM},
@@ -208,9 +207,9 @@ def chart_scene():
 
 
 def _warnings():
-    """Warnings in force at home: the Met Office's (UK, with its key) and the NWS's (US), most severe first."""
+    """Warnings in force at home: the NWS's (US) and a root's own source's (data.local_warnings), most severe first."""
     order = {"RED": 0, "AMBER": 1, "YELLOW": 2}
-    return sorted(metwarn.at_home() + nws.at_home(), key=lambda w: (order[w["level"]], not w["active"], w["from"] or 0))
+    return sorted(data.local_warnings() + nws.at_home(), key=lambda w: (order[w["level"]], not w["active"], w["from"] or 0))
 
 
 def _simulated(level, types, hours):

@@ -1,5 +1,5 @@
 "use strict";
-// The setup tab: pair a panel, set its location, units, night hours and Met Office keys, and connect a phone.
+// The setup tab: pair a panel, set its location, units, night hours and FlightAware key, and connect a phone.
 // Everything here needs the API token (install.sh opens this page with it).
 (() => {
   const { $, api, authApi, esc } = PixelbricksUI;
@@ -68,7 +68,7 @@
     }
     $("#su-night-times").classList.toggle("hidden", !$("#su-night").checked);
 
-    for (const [group, keys] of [["metoffice", $("#su-keys")], ["flightaware", $("#su-fa-keys")]]) {
+    for (const [group, keys] of [["flightaware", $("#su-fa-keys")]]) {
       if (keys.contains(document.activeElement)) continue;
       keys.innerHTML = st.keys.filter((k) => k.group === group).map((k) => `<li><span>${esc(k.label)}</span> ${k.set ? '<span class="good small">set</span>' : '<span class="dim small">not set</span>'}
         <form data-name="${esc(k.name)}"><input type="password" autocomplete="off" placeholder="${k.set ? "Replace key" : "Paste key"}"><button class="btn ghost" type="submit">Save</button>${k.set ? '<button class="btn ghost" type="button" data-clear>Remove</button>' : ""}</form></li>`).join("");

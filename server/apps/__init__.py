@@ -16,7 +16,7 @@ import config
 
 DIR = pathlib.Path(__file__).parent
 SERVER = DIR.parent
-CORE_HELPERS = ("scene", "panel", "weather", "metwarn", "nws", "lwi", "config", "mapdata")   # server/*.py that apps import
+CORE_HELPERS = ("scene", "panel", "weather", "nws", "lwi", "config", "mapdata")   # server/*.py that apps import
 _loaded = {}   # path -> (mtime, module)
 _mtimes = {}   # helper path -> mtime when last (re)loaded
 errors = {}    # file name -> traceback text

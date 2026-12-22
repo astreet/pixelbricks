@@ -239,6 +239,10 @@ def main():
         code, d, _ = srv.req("/api/setup/places?q=Charlottesville", auth=True)
         place = next((p for p in (d or {}).get("places", []) if p.get("country") == "US"), None)
         check("setup: place search finds a US place", code == 200 and place, str(d)[:200])
+        found = (srv.req("/api/setup/places?q=" + urllib.request.quote("1600 Pennsylvania Avenue NW, Washington, DC"),
+                         auth=True, timeout=60)[1] or {}).get("places", [])
+        check("setup: a street address finds its spot, with a time zone",
+              found and abs(found[0]["lat"] - 38.898) < 0.01 and found[0]["timezone"] == "America/New_York", str(found[:1]))
         if place:
             code, _, _ = srv.req("/api/setup", "POST", {"home": {k: place[k] for k in ("lat", "lon", "name", "country")},
                                                         "timezone": place["timezone"]}, auth=True)

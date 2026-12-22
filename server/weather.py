@@ -11,6 +11,7 @@ they are still being made) the map is rain alone.
 """
 import hashlib
 import io
+import importlib
 import json
 import math
 import struct
@@ -33,7 +34,7 @@ SEA = (0, 18, 48)                                                  # everything 
 UA = {"User-Agent": "pixelbricks/0.1 (personal LED display)"}
 API = "https://api.rainviewer.com/public/weather-maps.json"
 W, H = 128, 64
-KM_PER_PX = 1.0          # 128 x 64 km: the whole of Greater London with room around it
+KM_PER_PX = 1.0          # 128 x 64 km: a whole large city with room around it
 ZOOM = 7                 # the highest zoom RainViewer's free tiles allow
 INDEX_TTL_S = 120
 
@@ -390,38 +391,6 @@ def forecast_series():
     return [(datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=tz).timestamp(), mm) for t, mm in iso]
 
 
-# Met Office Weather DataHub, Site-Specific hourly forecast (free plan: 360 calls a day; cached 20 minutes = 72 a day).
-MO_KEY_FILE = config.DIR / "metoffice_sitespecific_key"
-MO_URL = "https://data.hub.api.metoffice.gov.uk/sitespecific/v0/point/hourly?latitude={lat}&longitude={lon}"
-MO_TTL_S = 20 * 60
-_mo = {"at": 0.0, "rows": None, "error": None}
-
-
-def metoffice_hourly():
-    """[(step epoch seconds, rain rate mm/h, chance of rain %)] at the top of each hour from the Met Office, or None if there has
-    never been an answer. After a failure the last good rows are kept and the call is retried after two minutes."""
-    from datetime import datetime, timezone
-    _only_for(_mo, config.get("home"), rows=None, error=None)
-    with _lock:
-        age = time.time() - _mo["at"]
-        if _mo["rows"] is not None and age < MO_TTL_S or _mo["error"] and age < 120:
-            return _mo["rows"]
-    try:
-        lat, lon = config.home()
-        req = urllib.request.Request(MO_URL.format(lat=lat, lon=lon), headers={**UA, "apikey": MO_KEY_FILE.read_text().strip()})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            series = json.load(r)["features"][0]["properties"]["timeSeries"]
-        rows = [(datetime.strptime(x["time"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc).timestamp(),
-                 x["precipitationRate"], x["probOfPrecipitation"]) for x in series]
-        with _lock:
-            _mo.update(at=time.time(), rows=rows, error=None)
-    except Exception as e:
-        with _lock:
-            _mo.update(at=time.time(), error=type(e).__name__)
-    with _lock:
-        return _mo["rows"]
-
-
 def forecast_text():
     """One short line on rain in the next four hours, or None if the forecast is unavailable."""
     try:
@@ -442,44 +411,37 @@ def forecast_text():
     return f"Rain from {slots[wet.index(True)][0]}"
 
 
-# Met Office Land Observations: hourly readings from a weather station, past 48 hours. Only stations answer (a geohash with no station
-# is a 404), so this is a fixed station near home rather than a lookup by position: config "metoffice": {"obs_station"}.
-OBS_KEY_FILE = config.DIR / "metoffice_landobs_key"
-OBS_TTL_S = 30 * 60                  # 48 calls a day of the 360 allowed
-OBS_MAX_AGE_S = 90 * 60              # a reading more than this much older than the frame is not shown for it
-_obs = {"at": 0.0, "rows": None, "error": None}
+OBS_MAX_AGE_S = 90 * 60     # a reading more than this much older than a radar picture is not shown for it
 
 
-def observed_temps():
-    """[(reading time epoch, temperature C)] oldest first from the Met Office station, or None if there has never been an answer.
-    Cached 30 minutes; after a failure the last good rows are kept and the call is retried after two minutes."""
-    from datetime import datetime, timezone
-    _only_for(_obs, config.section("metoffice").get("obs_station"), rows=None, error=None)
-    with _lock:
-        age = time.time() - _obs["at"]
-        if _obs["rows"] is not None and age < OBS_TTL_S or _obs["error"] and age < 120:
-            return _obs["rows"]
+def _local():
+    """A root's own source for where it is: lib/weather_local.py, with warnings() (the weather app's warning form),
+    temps() ([(epoch, C)] measured near home, or None) and hourly() ([(epoch, mm/h, chance of rain %)], or None).
+    None if no root has one."""
     try:
-        req = urllib.request.Request(f"https://data.hub.api.metoffice.gov.uk/observation-land/1/{config.section('metoffice')['obs_station']}",
-                                     headers={**UA, "apikey": OBS_KEY_FILE.read_text().strip()})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            d = json.load(r)
-        rows = sorted((datetime.strptime(o["datetime"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp(), o["temperature"])
-                      for o in d if o.get("temperature") is not None)
-        with _lock:
-            _obs.update(at=time.time(), rows=rows, error=None)
-    except Exception as e:
-        with _lock:
-            _obs.update(at=time.time(), error=type(e).__name__)
-    with _lock:
-        return _obs["rows"]
+        return importlib.import_module("weather_local")
+    except ModuleNotFoundError as e:
+        if e.name != "weather_local":
+            raise
+        return None
+
+
+def local_warnings():
+    m = _local()
+    return m.warnings() if m else []
+
+
+def hourly():
+    m = _local()
+    return m.hourly() if m else None
 
 
 def _readings():
-    """Measured temperatures near home: the Met Office station's (UK, with its key and a station set), else the nearest
-    National Weather Service station's (US, no key)."""
-    if OBS_KEY_FILE.exists() and config.section("metoffice").get("obs_station"):
-        return observed_temps()
+    """Measured temperatures near home: a root's own source, else the nearest National Weather Service station's (US)."""
+    m = _local()
+    rows = m.temps() if m else None
+    if rows is not None:
+        return rows
     import nws
     return nws.observed_temps()
 
