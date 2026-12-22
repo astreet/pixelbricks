@@ -268,9 +268,21 @@ def main():
             before = radar_frames()
             srv.req("/api/setup", "POST", {"home": {"lat": 47.651, "lon": -122.3501, "name": "Fremont", "country": "US"},
                                            "timezone": "America/Los_Angeles"}, auth=True)
-            after = radar_frames(wait_s=15, not_in=before)
-            check("location change: the radar is redrawn for the new place at once", before and after,
-                  f"{len(before)} frames before, {len(after)} new within 15 s")
+            sets = []                       # every different set of radar pictures the panel is given after the move
+            for _ in range(180):
+                sc = srv.req("/scene.json?app=weather", timeout=40)[1]
+                ids = frozenset(n["asset"] for n in sc.get("nodes", []) if n.get("type") == "image")
+                if ids and ids != before and (not sets or ids != sets[-1]):
+                    sets.append(ids)
+                    since = 0
+                elif sets:
+                    since += 1
+                    if since > 10:
+                        break
+                time.sleep(0.5)
+            check("location change: the radar is redrawn for the new place, all at once",
+                  len(before) >= 12 and len(sets) == 1 and len(sets[0]) >= 12 and not sets[0] & before,
+                  f"{len(before)} frames before; after the move, sets of {[len(x) for x in sets]}")
             srv.req("/api/setup", "POST", {"home": {k: place[k] for k in ("lat", "lon", "name", "country")},
                                            "timezone": place["timezone"]}, auth=True)     # back, for what follows
         check("setup: changing needs the token", srv.req("/api/setup", "POST", {"units": None})[0] == 401)

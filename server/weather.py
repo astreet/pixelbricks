@@ -210,6 +210,8 @@ _assets = {}             # (map key, frame time) -> (asset id, hash)
 MAP_REV = 4              # bump when the base map or colours change so cached frames are redrawn
 _worker = {"thread": None}
 _wake = threading.Event()
+_shown = {"home": None, "frames": [], "trying": None, "since": 0.0}   # the set on show, and the home being drawn
+MAP_WAIT_S = 120         # after a move, how long to wait for the new map before drawing without it
 
 
 def _map_key():
@@ -244,12 +246,10 @@ def _frame_asset(t, host, path):
     return entry
 
 
-def _prune(keep_times):
-    """Forget (and delete the files of) frames that have fallen out of RainViewer's two hour window, or were drawn for
-    another home or an older map."""
-    key = _map_key()
+def _prune(keep):
+    """Delete the frames not in keep (asset ids): out of RainViewer's two hour window, or drawn for another home or map."""
     with _lock:
-        stale = [k for k in _assets if k[1] not in keep_times or k[0] != key]
+        stale = [k for k, v in _assets.items() if v[0] not in keep]
         gone = [_assets.pop(k)[0] for k in stale]
     for asset_id in gone:
         try:
@@ -258,34 +258,69 @@ def _prune(keep_times):
             pass
 
 
+def _home():
+    try:
+        return config.home()
+    except config.NotConfigured:
+        return None
+
+
+def _draw_set():
+    """One pass of the background renderer: draw every frame there is, then show them all at once. (Showing each as it
+    was ready restarted the panel's loop again and again, with older times appearing as it went.) Returns how long to
+    wait before the next pass."""
+    home = _home()
+    if home != _shown["trying"]:
+        _shown.update(trying=home, since=time.time())
+    if home is None:
+        return 30
+    # just moved: the new place's map is being built (a download the first time), so wait for it rather than draw twice
+    if home != _shown["home"] and not all(mapdata.path(k) for k in ("land", "coast", "rivers")) \
+            and time.time() - _shown["since"] < MAP_WAIT_S:
+        return 2
+    fr, host = frames()
+    ready, key = [], _map_key()
+    for t, path in fr[-FRAMES:]:
+        try:
+            ready.append((t, *_frame_asset(t, host, path)))
+        except Exception:
+            pass                                 # that one is tried again next pass
+    if not ready or _home() != home or _map_key() != key:
+        return 2
+    before = {f[1] for f in _shown["frames"]}
+    with _lock:
+        _shown.update(home=home, frames=ready)
+    _prune(before | {f[1] for f in ready})       # the set just replaced is kept a pass longer: the panel may be fetching it
+    return 30
+
+
 def _keep_rendered():
-    """Background loop: whenever a new radar frame appears, render it, so the animation is always complete and ready."""
+    """Background loop: whenever a new radar frame appears or the location changes, draw a new set."""
     while True:
         try:
-            fr, host = frames()
-            fr = fr[-FRAMES:]
-            for t, path in reversed(fr):           # newest first: the current picture is available soonest
-                _frame_asset(t, host, path)
-            _prune({t for t, _ in fr})
+            wait = _draw_set()
         except Exception:
-            pass
-        _wake.wait(30)
+            wait = 30
+        if wait < 30:
+            time.sleep(wait)
+        else:
+            _wake.wait(wait)
         _wake.clear()
 
 
 def rendered_frames():
-    """[(frame time, asset id, hash)] oldest first, for the frames that are ready. Starts the background renderer if needed."""
+    """[(frame time, asset id, hash)] oldest first: the whole set for the current home, or [] while the first one for it
+    is being drawn. Starts the background renderer if needed."""
     with _lock:
         started = _worker["thread"] is not None and _worker["thread"].is_alive()
     if not started:
         th = threading.Thread(target=_keep_rendered, daemon=True, name="radar-frames")
         _worker["thread"] = th
         th.start()
-    key = _map_key()
+    home = _home()
     with _lock:
-        ready = [(t, *_assets[(k, t)]) for k, t in sorted(_assets, key=lambda x: x[1]) if k == key]
-        moved = not ready and bool(_assets)
-    if moved:                                    # the home or its map changed: draw again now, not in half a minute
+        ready = list(_shown["frames"]) if home and _shown["home"] == home else []
+    if home != _shown["trying"]:                 # just moved: start now, not in half a minute
         _wake.set()
     return ready
 
