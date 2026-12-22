@@ -220,8 +220,13 @@ def _simulated(level, types, hours):
 
 
 TTL = {"weather": 0.1}   # the radar loop is rebuilt as its frames advance
-APPS = {"weather": radar_scene, "weather/chart": chart_scene,
+APPS = {"weather": radar_scene, "weather/chart": chart_scene}
+
+# Made-up warnings, for working on how they look. They look real, so they are only listed with "test_screens": true in
+# config.json (read when this file loads: restart the server after setting it).
+if config.get("test_screens"):
+    APPS.update({
         "weather/sim-amber": lambda: radar_scene(_simulated("AMBER", ["WIND", "RAIN"], 3)),
         "weather/sim-red": lambda: radar_scene(_simulated("RED", ["RAIN"], 2)),
         "weather/sim-nws": lambda: radar_scene([{**_simulated("AMBER", [], 3)[0], "label": "Winter Storm Warning"},
-                                                {**_simulated("YELLOW", [], 5)[0], "label": "Severe Thunderstorm Watch"}])}
+                                                {**_simulated("YELLOW", [], 5)[0], "label": "Severe Thunderstorm Watch"}])})

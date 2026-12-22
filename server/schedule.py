@@ -40,7 +40,7 @@ def _last_switch(now, times):
     cands = []
     for day in (today, today - datetime.timedelta(days=1)):
         for kind, at in zip(("off", "on"), times):
-            t = datetime.datetime.combine(day, at)
+            t = datetime.datetime.combine(day, at, tzinfo=now.tzinfo)
             if t <= now:
                 cands.append((t, kind))
     t, kind = max(cands)
@@ -51,7 +51,9 @@ def tick(log=print):
     times = config.schedule_times()
     if not times:
         return
-    kind, at = _last_switch(datetime.datetime.now(), times)
+    # the times are where the panel is (its time zone), which need not be the Mac's; with none set, the Mac's
+    tz = config.timezone() if config.get("timezone") else None
+    kind, at = _last_switch(datetime.datetime.now(tz), times)
     s = _load()
     if s.get("done_at", 0) >= at:
         return

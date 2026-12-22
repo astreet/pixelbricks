@@ -164,7 +164,8 @@ def main():
     home.mkdir()
     port = free_port()
     label = f"test.pixelbricks.e2e.{os.getpid()}"
-    env = {**os.environ, "HOME": str(home)}
+    # the Mac's clock zone is set far from the US location chosen below, as when the two differ (nothing may rely on it)
+    env = {**os.environ, "HOME": str(home), "TZ": "Pacific/Kiritimati"}
     server_proc = None
     print(f"tree {a.tree} -> {tree}; HOME {home}; port {port}", flush=True)
     try:
@@ -211,6 +212,7 @@ def main():
         words = " ".join(n.get("text", "") for n in first.get("nodes", []))
         check("first screen: weather, asking for the location", srv.req("/api/status")[1]["panel"]["app"] == "weather"
               and "location" in words.lower(), words[:200])
+        check("apps: no made-up warning screens in a normal install", not any("/sim-" in a for a in apps), str(apps))
         check("apps: the public apps are there", {"weather", "planes", "flight", "demo/widgets", "off"} <= set(apps), str(apps))
         check("apps: the example app is not (examples load only when added to config)", "hello" not in apps)
         tabs = [t["id"] for t in srv.req("/api/tabs")[1]["tabs"]]
@@ -237,6 +239,12 @@ def main():
                                                         "timezone": place["timezone"]}, auth=True)
             u = srv.req("/api/setup", auth=True)[1].get("units")
             check("setup: a US location sets F, 12-hour clock, miles", code == 200 and u == {"temp": "F", "clock": "12h", "distance": "mi"}, str(u))
+        if place:
+            time.sleep(6)                   # past the 5 s cache of the "set the location" notice
+            code, sc, _ = srv.req("/scene.json?app=weather/chart", timeout=40)
+            words = [n.get("text") for n in sc.get("nodes", [])]
+            check("rain chart: has data with the Mac's clock in another zone",
+                  code == 200 and "RAIN NEXT 2H" in words and "No data" not in words, str(words))
         check("setup: changing needs the token", srv.req("/api/setup", "POST", {"units": None})[0] == 401)
 
         # ---- discovery ------------------------------------------------------------------------------------------
@@ -344,6 +352,18 @@ def main():
                 check(f"private: {app} renders", code == 200 and isinstance(sc, dict) and "nodes" in sc and rr.returncode == 0,
                       f"{code} {str(sc)[:120]} {rr.stderr.strip()[:120]}")
             (conf / "config.json").write_text(json.dumps(cfg))
+
+        # ---- the made-up warning screens, for developers ------------------------------------------------------------
+        cfg = json.loads((conf / "config.json").read_text())
+        (conf / "config.json").write_text(json.dumps({**cfg, "test_screens": True}))
+        (tree / "server/apps/weather.py").touch()           # loaded again, so it reads the setting
+        time.sleep(1)
+        sims = [a for a in srv.req("/api/apps")[1]["apps"] if "/sim-" in a]
+        drawn = [srv.req(f"/scene.json?app={a}", timeout=40) for a in sims]
+        check("test screens: listed and drawn when asked for",
+              len(sims) == 3 and all(code == 200 and sc.get("nodes") for code, sc, _ in drawn), str(sims))
+        (conf / "config.json").write_text(json.dumps(cfg))
+        (tree / "server/apps/weather.py").touch()
 
         # ---- your own folder ------------------------------------------------------------------------------------
         mine = tmp / "my-panel"

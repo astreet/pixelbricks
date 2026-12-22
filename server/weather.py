@@ -281,7 +281,9 @@ def forecast_slots():
             return _forecast["slots"]
     lat, lon = config.home()
     d = json.loads(_get(FORECAST_URL.format(lat=lat, lon=lon, tz=urllib.parse.quote(config.timezone().key, safe=""))))["minutely_15"]
-    now = time.strftime("%Y-%m-%dT%H:%M", time.localtime(time.time() - 15 * 60))   # include the quarter hour we are in
+    # in the location's time zone, like the times asked for (the Mac's own zone may differ); includes the quarter hour we are in
+    from datetime import datetime
+    now = datetime.fromtimestamp(time.time() - 15 * 60, config.timezone()).strftime("%Y-%m-%dT%H:%M")
     kept = [(t, mm) for t, mm in zip(d["time"], d["precipitation"]) if t >= now and mm is not None][:FORECAST_H * 4]
     slots = [(t[11:16], mm) for t, mm in kept]
     with _lock:
