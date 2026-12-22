@@ -57,6 +57,7 @@ STARTED = time.time()
 CONNECTED_WITHIN_S = 15.0   # the panel reports every 5 s; silent for longer than this = not connected
 SCENE_TTL_S = 5             # an app's scene is rebuilt this often unless it says otherwise (TTL, see pixelbricks.py)
 FPS = 30  # the device loop rate; preview ticks are frames at this rate
+POLLED = {"/telemetry", "/pair", "/scene.json", "/api/apps", "/api/status", "/api/setup", "/api/setup/pairing"}
 PLUGIN_FILE_TYPES = {".js", ".css", ".html", ".json", ".png", ".svg", ".jpg", ".webp", ".woff2"}
 
 lock = threading.RLock()
@@ -500,6 +501,13 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if not self._route("DELETE", u, parse_qs(u.query)):
             self.send_error(404)
+
+    def log_request(self, code="-", size="-"):
+        # what the panel and the preview ask every few seconds: a line each would grow the log by megabytes a day, so
+        # they are logged only when they fail
+        if str(int(code) if code != "-" else code) in ("200", "204") and urlparse(self.path).path in POLLED:
+            return
+        super().log_request(code, size)
 
     def log_message(self, fmt, *args):  # keep the log readable: skip what is polled every second or so
         if self._quiet:

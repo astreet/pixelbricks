@@ -482,6 +482,8 @@ def main():
             time.sleep(0.5)
             log = (tmp / "server.log").read_text(errors="replace")
             check("log: the API token is never written to it", api_token not in log and "(hidden)" in log)
+            routine = re.findall(r'GET /(?:telemetry|scene\.json)[^"]*" 20[04] ', log)
+            check("log: routine polls don't fill it (failures are still logged)", not routine and "broken" in log, str(routine[:3]))
 
         # ---- the setup network's page (firmware/lib/portal, built for the Mac) -----------------------------------
         page = tmp / "portal_page"
