@@ -393,6 +393,19 @@ def main():
             else:
                 check(f"screens: {screen} renders", ok, rr.stderr)
 
+        # ---- the event log after a panel restart ------------------------------------------------------------------
+        panel = "id=aabbcc"
+        srv.req(f"/telemetry?{panel}&up=500&rst=1")
+        # a restart: the panel opens its stream first, with its uptime only
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+            sock.sendall(f"GET /stream?{panel}&up=2 HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+            sock.recv(64)
+        srv.req(f"/telemetry?{panel}&up=6&rst=3&rssi=-40")
+        events = [e["text"] for e in srv.req("/api/status")[1]["device"]["events"]]
+        restarts = [t for t in events if t.startswith("Panel restarted")]
+        check("status: a restart is logged once, with its reason", restarts == ["Panel restarted (software restart)"],
+              str(restarts))
+
         # ---- secrets stay out of the log --------------------------------------------------------------------------
         if server_proc:
             api_token = (conf / "api_token").read_text().strip()

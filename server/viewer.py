@@ -181,7 +181,7 @@ def _int(q, key):
         return None
 
 
-def record_telemetry(q, ip):
+def record_telemetry(q, ip, report=True):
     """The panel reports its own stats to /telemetry every few seconds; remember the latest report."""
     with lock:
         counters["panel_polls"] += 1
@@ -197,6 +197,8 @@ def record_telemetry(q, ip):
         rep["id"] = (q.get("id") or [""])[0][:12]     # the panel's own id (the end of its MAC address)
         if rep["id"]:
             pairing.paired(rep["id"], ip)
+        if not report:      # opening the live stream says only who it is and its uptime: keep the last full report, and
+            return          # leave a restart for the next report, which says why
         rep["rst_name"] = RESET_NAMES.get(rep["rst"], str(rep["rst"]))
         prev = device["prev_up"]
         if rep["up"] is not None:
@@ -295,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
         """Server-Sent Events: keep the connection open and write a scene whenever the panel's picture changes."""
         viewer = bool(q.get("viewer"))   # a browser watching (the phone app's preview): it is not the panel, so it leaves the device status alone
         if not viewer:
-            record_telemetry(q, self.client_address[0])
+            record_telemetry(q, self.client_address[0], report=False)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
@@ -331,7 +333,9 @@ class Handler(BaseHTTPRequestHandler):
             if not viewer:
                 with lock:
                     counters["streams"] -= 1
-                log_event("Panel's live stream closed")
+                    left = counters["streams"]
+                if not left:        # a dead stream from before a restart is only noticed later, when a new one is open
+                    log_event("Panel's live stream closed")
 
     def _authorized(self):
         auth = self.headers.get("Authorization", "")
