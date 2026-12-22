@@ -247,6 +247,15 @@ def main():
             check("rain chart: has data with the Mac's clock in another zone",
                   code == 200 and "RAIN NEXT 2H" in words and "No data" not in words, str(words))
 
+            rivers = tree / "server/data/map/rivers.json"
+            for _ in range(180):            # built in the background after the location was saved (a download the first time)
+                if rivers.exists():
+                    break
+                time.sleep(1)
+            r = json.loads(rivers.read_text()) if rivers.exists() else {}
+            check("map: a river far from home (27 km off Charlottesville) is left out", r.get("ways") == [] and r.get("rules"),
+                  str(r)[:200])
+
             def radar_frames(wait_s=60, not_in=()):
                 for _ in range(wait_s):
                     sc = srv.req("/scene.json?app=weather", timeout=40)[1]

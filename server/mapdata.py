@@ -21,6 +21,8 @@ NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geoj
 SOURCES = {"land": "ne_10m_land", "coast": "ne_10m_coastline", "rivers": "ne_10m_rivers_lake_centerlines"}
 HALF_W_KM, HALF_H_KM, MARGIN_KM = 64, 32, 20     # the map's window, and what is kept beyond it
 MATCH_KM = 1.0                                   # a file made for a home within this distance is still right
+RIVER_NEAR_KM = 15       # a river is drawn only if it passes this close to home: a far one is just a stray line on the panel
+RULES = 2                # bump when what goes into the files changes: the server then rebuilds them when it starts
 
 
 def path(kind):
@@ -105,6 +107,44 @@ def _bbox_hits(coords, box):
     return not (max(xs) < box[0] or min(xs) > box[2] or max(ys) < box[1] or min(ys) > box[3])
 
 
+def _km_from(line, lat, lon):
+    """How close a polyline [(lon, lat)] comes to home, km."""
+    kx, ky = 111.19 * math.cos(math.radians(lat)), 111.19
+    pts = [((p[0] - lon) * kx, (p[1] - lat) * ky) for p in line]
+    best = min((math.hypot(*p) for p in pts), default=math.inf)
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        dx, dy = bx - ax, by - ay
+        if dx or dy:
+            t = max(0, min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+            best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+    return best
+
+
+def _lines(f):
+    g = f["geometry"]
+    return g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]
+
+
+def _near_rivers(features, lat, lon):
+    """The rivers that pass near home, whole: the data splits a river into pieces, and one near piece keeps them all."""
+    rivers = [f for f in features if f["properties"].get("featurecla") == "River" and f["geometry"]]
+    near = [f for f in rivers if min((_km_from(line, lat, lon) for line in _lines(f)), default=math.inf) <= RIVER_NEAR_KM]
+    names = {f["properties"].get("name") for f in near} - {None, ""}
+    return near + [f for f in rivers if f not in near and f["properties"].get("name") in names]
+
+
+def outdated():
+    """True if the current home has a map that was built by older rules."""
+    for kind in SOURCES:
+        f = path(kind)
+        try:
+            if f and json.loads(f.read_text()).get("rules") != RULES:
+                return True
+        except (OSError, ValueError):
+            return True
+    return False
+
+
 def _ll(p):
     return [round(p[1], 5), round(p[0], 5)]      # files hold [lat, lon]
 
@@ -123,13 +163,13 @@ def build(log=print):
             if len(rings[0]) >= 3:
                 polys.append({"outer": [_ll(p) for p in rings[0]], "holes": [[_ll(p) for p in r] for r in rings[1:] if len(r) >= 3]})
     for kind, dest in (("coast", coast), ("rivers", rivers)):
-        for f in _source(SOURCES[kind])["features"]:
-            if kind == "rivers" and f["properties"].get("featurecla") != "River":
+        features = _source(SOURCES[kind])["features"]
+        if kind == "rivers":
+            features = _near_rivers(features, lat, lon)
+        for f in features:
+            if not f["geometry"]:
                 continue
-            g = f["geometry"]
-            if not g:
-                continue
-            for line in g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]:
+            for line in _lines(f):
                 if _bbox_hits(line, box):
                     dest += [[_ll(p) for p in part] for part in _clip_line(line, box)]
     OUT.mkdir(parents=True, exist_ok=True)
@@ -137,7 +177,7 @@ def build(log=print):
     for kind, body in (("land", {"polygons": polys}), ("coast", {"ways": coast}), ("rivers", {"ways": rivers})):
         f = OUT / f"{kind}.json"
         tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"source": src.format(SOURCES[kind][7:]), "centre": [lat, lon], **body}, separators=(",", ":")))
+        tmp.write_text(json.dumps({"source": src.format(SOURCES[kind][7:]), "centre": [lat, lon], "rules": RULES, **body}, separators=(",", ":")))
         tmp.replace(f)
     log(f"Weather map built: {len(polys)} land areas, {len(coast)} coast lines, {len(rivers)} rivers")
 

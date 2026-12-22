@@ -42,6 +42,7 @@ import config  # noqa: E402
 import firmware  # noqa: E402
 import pixelbricks  # noqa: E402
 import lwi  # noqa: E402
+import mapdata  # noqa: E402
 import pairing  # noqa: E402
 import scene as scene_builder  # noqa: E402
 from simbin import ensure_sim  # noqa: E402
@@ -218,6 +219,13 @@ def drop_panel():
     with lock:
         stream_epoch += 1
         device.update(last=0, was_connected=False)
+
+
+def rebuild_map():
+    try:
+        mapdata.build(log_event)
+    except Exception as e:
+        log_event(f"Weather map not rebuilt: {e}")
 
 
 def monitor():
@@ -514,6 +522,8 @@ if __name__ == "__main__":
     def schedule_log(text):
         print(text, flush=True)
         log_event(text)
+    if mapdata.outdated():          # built by an older version: again, in the background
+        threading.Thread(target=rebuild_map, daemon=True).start()
     schedule.start(schedule_log)   # the night schedule (config.json "schedule"), if there is one
     print(f"pixelbricks server on http://{a.host}:{a.port}/  (token in {TOKEN_FILE})")
     ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()
