@@ -13,18 +13,21 @@ You need the panel and its power supply, a Mac that stays switched on, and your 
 The panel works with 2.4 GHz Wi-Fi only, and not with networks that have a sign-in page (hotels).
 [More help with Wi-Fi](SETUP.md#3-wi-fi).
 
-## 2. Set up the Mac with Claude Code
+## 2. Set up the Mac with a coding assistant
 
-The Mac must be on the same Wi-Fi as the panel. [Claude Code](https://claude.com/claude-code) is an assistant that
-works in your Mac's Terminal: it installs the panel's app, deals with whatever comes up, and tells you what to click.
+The Mac must be on the same Wi-Fi as the panel. A coding assistant is an AI that works in your Mac's Terminal: it
+installs the panel's app, deals with whatever comes up, and tells you what to click. Any that can run commands on your
+Mac will do, for example [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex) or
+[Gemini CLI](https://github.com/google-gemini/gemini-cli). Most need an account, some a paid one. Without one, use
+[the other way](#2-another-way-set-up-the-mac-yourself) below.
 
-1. Install Claude Code, following the steps on [claude.com/claude-code](https://claude.com/claude-code), and sign in.
-2. Open **Terminal** (press ⌘ Space, type `Terminal`, press Return), type `claude` and press Return.
+1. Install one, following the steps on its page.
+2. Open **Terminal** (press ⌘ Space, type `Terminal`, press Return), start the assistant as its page says, and sign in.
 3. Paste this and press Return:
 
    ```
    I have a pixelbricks LED panel (https://github.com/astreet/pixelbricks) on my Wi-Fi, showing "No Mac yet".
-   Set it up on this Mac: clone the repo into ~/pixelbricks, read its CLAUDE.md, and install it. I'm new to this,
+   Set it up on this Mac: clone the repo into ~/pixelbricks, read its AGENTS.md, and install it. I'm new to this,
    so tell me whenever I need to click or type something, and help me pair the panel and choose my location.
    ```
 
@@ -54,9 +57,9 @@ page. The panel shows **Paired**.
 On the Setup page, type your town under **Location** and save: the panel shows the weather around you. Scan the code
 under **Your phone** to put the app on your phone, where you can pick another app (the planes overhead, a flight, …).
 
-Something not working? [SETUP.md](SETUP.md) has every step in detail, and how to start again. Or ask Claude Code.
+Something not working? [SETUP.md](SETUP.md) has every step in detail, and how to start again. Or ask your assistant.
 
 ## Next
 
-Make the panel your own: [WRITING_APPS.md](WRITING_APPS.md) shows your first app in five minutes (or ask Claude Code
+Make the panel your own: [WRITING_APPS.md](WRITING_APPS.md) shows your first app in five minutes (or ask your assistant
 to write one with you).

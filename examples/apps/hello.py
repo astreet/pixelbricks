@@ -1,7 +1,7 @@
 """The smallest useful app: the time, a greeting and a counter the phone can bump (examples/plugins/hello).
 
-Copy this file into an apps/ directory (server/apps/, or the apps/ of a root listed in config.json "extra"). It shows up
-in the phone app's Preview tab within seconds, and every save after that is on the preview (and the panel, if it is
+Copy this file into the apps/ directory of a root listed in config.json "extra", and name it in that root's show.json
+(docs/WRITING_APPS.md). It shows up in the phone app's Preview tab within seconds, and every save after that is on the preview (and the panel, if it is
 showing it) a moment later. See docs/PLUGINS.md and docs/SCENE_PROTOCOL.md.
 """
 import pathlib

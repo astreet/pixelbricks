@@ -10,7 +10,7 @@ Keep your apps outside this repo, so `git pull` never clashes with them:
 
 ```sh
 mkdir -p ~/my-panel
-cp -r examples/apps examples/plugins ~/my-panel/
+cp -r examples/apps examples/plugins examples/show.json ~/my-panel/
 ```
 
 Then tell the server about it, in `~/.config/pixelbricks/config.json` (keep what is already there):
@@ -21,6 +21,9 @@ Then tell the server about it, in `~/.config/pixelbricks/config.json` (keep what
 
 Within a few seconds the preview's app list has `hello`. (The copied `plugins/hello` also adds a Hello tab to the phone
 app, which shows how a tab and its endpoint fit together. Delete it if you don't want it.)
+
+`show.json` lists what the phone app offers. **A new app stays hidden until its name is in it** (yours replaces
+`server/show.json`, so it names the built-in apps you want to keep too).
 
 ## 2. Change something
 
@@ -45,6 +48,8 @@ def big_clock():
 APPS = {"clock": big_clock}
 TTL = {"clock": 1}       # rebuild every second (the panel only redraws when the picture changes)
 ```
+
+Save it as `~/my-panel/apps/clock.py`, and add `"clock"` to `~/my-panel/show.json`.
 
 **The screen** is 128 x 64 pixels; x grows to the right, y down. **Colours** are `#rrggbb`. LEDs are bright, so dark
 colours vanish: lift the brightness and keep the hue.
