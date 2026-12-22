@@ -16,6 +16,17 @@ low = dict(plane, hex="b", dst=6.0, alt=4000)
 route = {"origin": {"iata": "SFO"}, "dest": {"iata": "SEA"}, "airline": "Alaska Airlines", "flight": "AS12"}
 window = (225.0, 90.0, 5.0, 60.0)          # SW to NW
 
+# routes from the free tables are dropped when the plane cannot be on them
+import adsb  # noqa: E402
+jfk, sfo, rsw, sea, cdg = (40.64, -73.78), (37.62, -122.38), (26.54, -81.76), (47.45, -122.31), (49.01, 2.55)
+at = lambda lat, lon, alt: {"lat": lat, "lon": lon, "alt": alt}
+assert not adsb.plausible(at(47.66, -122.36, 4000), jfk, sfo), "coming into Seattle is not JFK to SFO"
+assert not adsb.plausible(at(47.66, -122.36, 35000), jfk, sfo), "nor is passing high over it"
+assert adsb.plausible(at(47.66, -122.36, 4000), rsw, sea), "the real one fits"
+assert adsb.plausible(at(40.9, -112.0, 36000), jfk, sfo), "over Utah on the way is fine"
+assert adsb.plausible(at(49.02, 2.40, 1500), cdg, jfk), "just off the runway"
+assert adsb.plausible(at(62.0, -45.0, 37000), cdg, sfo), "a long flight north over Greenland"
+
 assert planes.pick([low], None) is None, "a low plane far off is not overhead"
 assert planes.pick([plane, low], None)["hex"] == "a", "the one overhead"
 assert planes.pick([low], window)["hex"] == "b", "in the window"

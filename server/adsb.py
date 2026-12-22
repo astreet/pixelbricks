@@ -227,20 +227,41 @@ def _route(callsign):
             "flight": fr.get("callsign_iata") or ""}
 
 
+LOW_FT = 8000            # below this a plane on a route is climbing out of its origin or coming down at its destination
+NEAR_END_KM = 200        # ... so it is within this of one of them
+
+
+def _off_path_km(o, d, p):
+    """How far p is from the great circle through o and d (lat, lon), km."""
+    def bearing(a, b):
+        la, lb, dl = math.radians(a[0]), math.radians(b[0]), math.radians(b[1] - a[1])
+        return math.atan2(math.sin(dl) * math.cos(lb), math.cos(la) * math.sin(lb) - math.sin(la) * math.cos(lb) * math.cos(dl))
+    return abs(math.asin(math.sin(km(o, p) / 6371) * math.sin(bearing(o, p) - bearing(o, d)))) * 6371
+
+
+def plausible(a, o, d):
+    """Whether aircraft a, where it is, can be flying from o to d (lat, lon). The free route tables go stale (the airline
+    gives the flight number to another route), so a route that does not fit is dropped rather than shown."""
+    p, direct = (a["lat"], a["lon"]), km(o, d)
+    if km(o, p) + km(p, d) > 1.3 * direct + 300:                    # far beyond one end
+        return False
+    if _off_path_km(o, d, p) > max(200, 0.12 * direct):             # well off to one side (winds move a long flight a bit)
+        return False
+    alt = a.get("alt")
+    return not (alt is not None and alt < LOW_FT and min(km(o, p), km(d, p)) > NEAR_END_KM)
+
+
 def route(a):
     """{"origin", "dest", "airline", "flight"} for aircraft a from adsbdb, or None (unknown, not looked up yet, or one
-    that cannot be this plane's: flying via it would be far longer than the direct way)."""
+    that cannot be this plane's: see plausible())."""
     if not a.get("callsign") or a["callsign"] == a.get("hex"):
         return None
     r = _background("route", a["callsign"], _route)
     if not r:
         return None
     o, d = r["origin"], r["dest"]
-    if None not in (o["lat"], d["lat"]):
-        p = (a["lat"], a["lon"])
-        direct = km((o["lat"], o["lon"]), (d["lat"], d["lon"]))
-        if km((o["lat"], o["lon"]), p) + km(p, (d["lat"], d["lon"])) > 1.3 * direct + 300:
-            return None
+    if None not in (o["lat"], d["lat"]) and not plausible(a, (o["lat"], o["lon"]), (d["lat"], d["lon"])):
+        return None
     return r
 
 
