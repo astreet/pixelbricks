@@ -45,8 +45,21 @@ if ! xcode-select -p >/dev/null 2>&1; then
 fi
 
 step "Python"
-PY=/usr/bin/python3
-$PY -c 'import sys; assert sys.version_info >= (3, 9)' 2>/dev/null || die "Python 3.9 or newer is needed."
+# Apple's own (/usr/bin/python3) is 3.8 with older command line tools, so look for a newer one too: python.org, Homebrew.
+PYTHONS=(/usr/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3
+         /opt/homebrew/bin/python3 /usr/local/bin/python3 ${commands[python3]-})
+PY=
+for c in $PYTHONS; do
+  if $c -c 'import sys, venv; assert sys.version_info >= (3, 9)' 2>/dev/null; then PY=$c; break; fi
+done
+if [[ -z $PY ]]; then
+  print -u2 "   Apple's Python here: $(/usr/bin/python3 --version 2>&1 | head -1)"
+  die "Python 3.9 or newer is needed. Install it from https://www.python.org/downloads/macos/ then run this again."
+fi
+# python.org's Python can't check web addresses until its certificates are installed: the weather would never load.
+if ! $PY -c 'import ssl, sys; sys.exit(not ssl.create_default_context().cert_store_stats()["x509_ca"])' 2>/dev/null; then
+  die "$PY has no web certificates. In Applications, open the Python folder, double-click 'Install Certificates.command', then run this again."
+fi
 if ! $PY -c 'import PIL' 2>/dev/null; then
   [[ -x $ROOT/.venv/bin/python3 ]] || $PY -m venv $ROOT/.venv
   $ROOT/.venv/bin/python3 -m pip install --quiet --upgrade pip
