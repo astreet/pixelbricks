@@ -18,7 +18,9 @@ the firmware binary too: whoever passes on a built panel should pass this file o
 
 Algorithms implemented from their published descriptions (no code copied): Xiaolin Wu's anti-aliased lines.
 
-## Data the apps fetch (not shipped)
+## Online services the apps use
+
+None of this data is in the repository: the server fetches it while the apps run, under each service's own terms.
 
 | Source | Used for | Terms |
 |---|---|---|

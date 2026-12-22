@@ -18,6 +18,7 @@
     const on = app === "flight";
     $("#fl").classList.toggle("hidden", !on);
     $("#fl-msg").classList.toggle("hidden", !on);
+    $("#fl-credit").classList.toggle("hidden", !on);   // the data sources ask for credit
     if (on) show(await api("/api/flight").catch(() => null));
   });
   $("#fl").onsubmit = async (e) => {

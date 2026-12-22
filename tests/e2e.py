@@ -214,7 +214,7 @@ def main():
         if a.public:
             check("apps: nothing private (public tree)", not [x for x in apps if x.split("/")[0] in
                                                                ("tube", "flights", "tracker", "photo", "atc")], str(apps))
-            check("web: only the public tabs (public tree)", sorted(tabs) == ["flight", "setup", "weather"], str(tabs))
+            check("web: only the public tabs (public tree)", sorted(tabs) == ["flight", "planes", "setup", "weather"], str(tabs))
         sim = tree / "sim" / "out" / "sim"
         for app in apps:
             code, sc, _ = srv.req(f"/scene.json?app={urllib.request.quote(app)}")
