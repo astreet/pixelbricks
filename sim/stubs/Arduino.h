@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <math.h>      // the real Arduino.h brings these in; older compilers don't get them through the C++ headers
+#include <stdlib.h>
 #include <string>
 #define PROGMEM
 #define pgm_read_byte(a) (*(const unsigned char *)(a))
