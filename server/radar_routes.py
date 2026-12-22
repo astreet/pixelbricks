@@ -17,7 +17,7 @@ import config
 CACHE = config.state_file("radar_routes.json")
 FOUND_S, NONE_S, ERROR_S = 6 * 3600, 3600, 300     # how long an answer is kept, an empty one, and a failure
 PER_DAY = 30                                       # lookups a day (about $4.50 a month), unless set otherwise
-ASKING, NO_KEY, LIMIT, UNKNOWN = "", "add a FlightAware key for routes", "route limit reached today", "route unknown"
+ASKING, NO_KEY, LIMIT, UNKNOWN = "", "add FlightAware key", "route limit reached", "route unknown"     # short: a card row
 
 _lock = threading.Lock()
 _busy = set()

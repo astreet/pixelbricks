@@ -230,14 +230,20 @@ def card_scene(p, route, others, view=None, note=""):
     else:
         nodes.append(_text("headline", x0, 14, kind or p["callsign"], WHITE, w=room))
         detail = note
-    nodes.append(_text("detail", x0, 26, detail, DIM, w=RIGHT - 38 - x0))
-    nodes.append(_text("dist", RIGHT - 36, 26, f"{p['dst'] * NM_KM / per_unit:.1f}{unit}", DIM, w=36, align="right"))
+    # the distance is beside the type; without a route that row is the note's (all of it), and the distance goes below
+    dist_y, dist_colour = (26, DIM) if known else (35, DIM)
+    if known:
+        nodes.append(_text("detail", x0, 26, detail, DIM, w=RIGHT - 38 - x0))
+    elif detail:
+        small = sb.text_width("small", detail) <= room
+        nodes.append(_text("detail", x0, 26 if small else 27, detail, DIM, w=room, font="small" if small else "tiny"))
+    nodes.append(_text("dist", RIGHT - 36, dist_y, f"{p['dst'] * NM_KM / per_unit:.1f}{unit}", dist_colour, w=36, align="right"))
     rate = p.get("rate") or 0
     arrow = "\x19" if rate < -300 else "\x18" if rate > 300 else "="          # the font's down and up arrows
     stats = [f"{25 * round(p['alt'] / 25):,}ft"] if p.get("alt") is not None else []
     if p.get("gs") is not None:
         stats.append(f"{5 * round(p['gs'] / 5)}kt{arrow}")
-    nodes.append(_text("stats", 2, 35, " ".join(stats), AMBER, w=124))
+    nodes.append(_text("stats", 2, 35, " ".join(stats), AMBER, w=124 if known else RIGHT - 38))
     up = elevation(p)
     look = f"Overhead, {p['dst'] * NM_KM / per_unit:.1f}{unit}" if up >= 70 else f"Look {_compass(p['brg'])}, {round(up)} deg up"
     nodes.append(_text("look", 2, 44, look, LOOK, w=124))
