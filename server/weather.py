@@ -138,33 +138,71 @@ def _draw_lines(px, file, colour, not_on=None):
 _sea = {"mask": None, "key": None}
 
 
+MIN_WATER_PX = 8          # a pond smaller than this (km², at 1 km a pixel) is only a speck on the panel
+
+
+def _without_specks(mask):
+    """The water mask without the small separate bodies (OpenStreetMap has every pond)."""
+    px, seen = mask.load(), set()
+    for start in ((i, j) for j in range(H) for i in range(W)):
+        if not px[start] or start in seen:
+            continue
+        body, todo = [], [start]
+        seen.add(start)
+        while todo:
+            i, j = todo.pop()
+            body.append((i, j))
+            for n in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if 0 <= n[0] < W and 0 <= n[1] < H and n not in seen and px[n]:
+                    seen.add(n)
+                    todo.append(n)
+        if len(body) < MIN_WATER_PX:
+            for p in body:
+                px[p] = 0
+    return mask
+
+
+def _fill_from(mask, more):
+    """Add to mask the pixels of more that join it."""
+    px, mp = mask.load(), more.load()
+    todo = [(i, j) for j in range(H) for i in range(W) if px[i, j]]
+    while todo:
+        i, j = todo.pop()
+        for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if 0 <= a < W and 0 <= b < H and mp[a, b] and not px[a, b]:
+                px[a, b] = 255
+                todo.append((a, b))
+
+
 def _sea_mask():
-    """128x64 'L' image, 255 where the pixel is sea (not land), from the land polygons; None without them. Cached.
-    Rasterised at 4x and averaged, so a coast pixel is sea only if more than half of it is."""
-    land_file = mapdata.path("land")
-    if land_file is None:
+    """128x64 'L' image, 255 where the pixel is water (sea or lake); None without the map. Cached.
+    Rasterised at 4x and averaged, so a shore pixel is water only if more than half of it is."""
+    water_file = mapdata.path("water")
+    if water_file is None:
         return None
     lat0, lon0 = config.home()
-    key = (land_file.stat().st_mtime, lat0, lon0)
+    key = (water_file.stat().st_mtime, lat0, lon0)
     if _sea["key"] != key:
         from PIL import ImageDraw
-        d = json.loads(land_file.read_text())
-        polys = d["polygons"]
+        polys = json.loads(water_file.read_text())["polygons"]
         kx, ky = 111.19 * math.cos(math.radians(lat0)), 111.19
         S = 4
-        m = Image.new("L", (W * S, H * S), 0)
-        dr = ImageDraw.Draw(m)
         pix = lambda ring: [((W / 2 + (lon - lon0) * kx / KM_PER_PX) * S, (H / 2 - (lat - lat0) * ky / KM_PER_PX) * S) for lat, lon in ring]
-        for poly in polys:
-            dr.polygon(pix(poly["outer"]), fill=255)
-            for hole in poly["holes"]:
-                dr.polygon(pix(hole), fill=0)
-        for lake in d.get("lakes", []):             # water again, its islands land again
-            dr.polygon(pix(lake["outer"]), fill=0)
-            for island in lake["holes"]:
-                dr.polygon(pix(island), fill=255)
-        land = m.resize((W, H), Image.BOX)
-        _sea.update(mask=land.point(lambda v: 255 if v < 128 else 0), key=key)
+
+        def cover(chosen):
+            m = Image.new("L", (W * S, H * S), 0)
+            dr = ImageDraw.Draw(m)
+            for poly in chosen:
+                dr.polygon(pix(poly["outer"]), fill=255)
+                for island in poly["holes"]:
+                    dr.polygon(pix(island), fill=0)
+            return m.resize((W, H), Image.BOX).point(lambda v: 255 if v >= 128 else 0)
+
+        # Sea and lakes, then river surfaces only where they open out of that water (an estuary): a narrow river inland
+        # would be broken blobs at 1 km a pixel, and is drawn as a line instead.
+        mask = _without_specks(cover([p for p in polys if not p.get("river")]))
+        _fill_from(mask, cover([p for p in polys if p.get("river")]))
+        _sea.update(mask=mask, key=key)
     return _sea["mask"]
 
 
@@ -206,7 +244,12 @@ def render(host, path):
             for i in range(W):
                 if sm[i, j]:
                     px[i, j] = SEA
-    _draw_lines(px, mapdata.path("coast"), (60, 60, 60))
+    if sea is not None:                            # the shore: land pixels touching water (so narrow water stays blue)
+        sm, grown = sea.load(), sea.filter(ImageFilter.MaxFilter(3)).load()
+        for j in range(H):
+            for i in range(W):
+                if grown[i, j] and not sm[i, j]:
+                    px[i, j] = (60, 60, 60)
     # a river stops where its estuary meets the sea (on the sea or beside it): the coastline outlines the estuary from there
     near_sea = sea.filter(ImageFilter.MaxFilter(3)) if sea is not None else None
     _draw_lines(px, mapdata.path("rivers"), (0, 50, 110), not_on=near_sea)
@@ -228,7 +271,7 @@ def lwi(img):
 
 FRAMES = 13              # all the history RainViewer keeps: two hours at 10 minute steps
 _assets = {}             # (map key, frame time) -> (asset id, hash)
-MAP_REV = 4              # bump when the base map or colours change so cached frames are redrawn
+MAP_REV = 5              # bump when the base map or colours change so cached frames are redrawn
 _worker = {"thread": None}
 _wake = threading.Event()
 _shown = {"home": None, "frames": [], "trying": None, "since": 0.0}   # the set on show, and the home being drawn
@@ -243,7 +286,7 @@ def _map_key():
     except config.NotConfigured:
         return None
     parts = [f"{lat:.3f},{lon:.3f}"]
-    for kind in ("land", "coast", "rivers"):
+    for kind in mapdata.KINDS:
         f = mapdata.path(kind)
         parts.append(str(f.stat().st_mtime) if f else "-")
     return hashlib.sha1(" ".join(parts).encode()).hexdigest()[:6]
@@ -296,7 +339,7 @@ def _draw_set():
     if home is None:
         return 30
     # just moved: the new place's map is being built (a download the first time), so wait for it rather than draw twice
-    if home != _shown["home"] and not all(mapdata.path(k) for k in ("land", "coast", "rivers")) \
+    if home != _shown["home"] and not all(mapdata.path(k) for k in mapdata.KINDS) \
             and time.time() - _shown["since"] < MAP_WAIT_S:
         return 0.5
     fr, host = frames()

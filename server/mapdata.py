@@ -1,9 +1,9 @@
-"""The weather map's land, coastline, lakes and rivers around home: Natural Earth's 1:10m data (public domain), cut down to the
-map's 128 x 64 km window.
+"""The weather map's water around home, cut to its 128 x 64 km window: sea and lakes from OpenStreetMap (osmwater.py),
+river lines from Natural Earth's 1:10m data (public domain).
 
 Each file in server/data/map/ records the home it was made for, and the weather map only uses a file made for the
 current home: after a move it draws no coast at all rather than another place's. The setup page rebuilds them when the
-location changes; by hand: python3 server/mapdata.py. The sources (about 27 MB) are downloaded once into
+location changes; by hand: python3 server/mapdata.py. The rivers source (about 7 MB) is downloaded once into
 server/data/geo/src/.
 """
 import json
@@ -14,18 +14,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
+import osmwater  # noqa: E402
 
 OUT = config.DATA / "map"
 SRC = config.DATA / "geo" / "src"
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/{}.geojson"
-SOURCES = {"land": "ne_10m_land", "coast": "ne_10m_coastline", "rivers": "ne_10m_rivers_lake_centerlines"}
-# Lakes are water like the sea (filled and outlined). The world file has the big ones only; the regional ones add the
-# rest where Natural Earth has them.
-LAKES = ("ne_10m_lakes", "ne_10m_lakes_north_america", "ne_10m_lakes_europe")
+KINDS = ("water", "rivers")
+RIVERS = "ne_10m_rivers_lake_centerlines"
 HALF_W_KM, HALF_H_KM, MARGIN_KM = 64, 32, 20     # the map's window, and what is kept beyond it
 MATCH_KM = 1.0                                   # a file made for a home within this distance is still right
 RIVER_NEAR_KM = 15       # a river is drawn only if it passes this close to home: a far one is just a stray line on the panel
-RULES = 3                # bump when what goes into the files changes: the server then rebuilds them when it starts
+RULES = 4                # bump when what goes into the files changes: the server then rebuilds them when it starts
 
 
 def path(kind):
@@ -138,7 +137,7 @@ def _near_rivers(features, lat, lon):
 
 def outdated():
     """True if the current home has a map that was built by older rules."""
-    for kind in SOURCES:
+    for kind in KINDS:
         f = path(kind)
         try:
             if f and json.loads(f.read_text()).get("rules") != RULES:
@@ -153,50 +152,23 @@ def _ll(p):
 
 
 def build(log=print):
-    """Cut land, coast and rivers for the current home and write them to server/data/map/."""
+    """Fetch the water and cut the rivers for the current home, and write them to server/data/map/."""
     lat, lon = config.home()
     box = _box(lat, lon)
-    polys, coast, rivers = [], [], []
-    for f in _source(SOURCES["land"])["features"]:
-        g = f["geometry"]
-        for poly in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
-            if not _bbox_hits(poly[0], box):
-                continue
-            rings = [_clip_ring(r, box) for r in poly]
-            if len(rings[0]) >= 3:
-                polys.append({"outer": [_ll(p) for p in rings[0]], "holes": [[_ll(p) for p in r] for r in rings[1:] if len(r) >= 3]})
-    for kind, dest in (("coast", coast), ("rivers", rivers)):
-        features = _source(SOURCES[kind])["features"]
-        if kind == "rivers":
-            features = _near_rivers(features, lat, lon)
-        for f in features:
-            if not f["geometry"]:
-                continue
-            for line in _lines(f):
-                if _bbox_hits(line, box):
-                    dest += [[_ll(p) for p in part] for part in _clip_line(line, box)]
-    lakes = []
-    for name in LAKES:
-        for f in _source(name)["features"]:
-            g = f["geometry"]
-            if not g:
-                continue
-            for poly in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
-                if not _bbox_hits(poly[0], box):
-                    continue
-                rings = [_clip_ring(r, box) for r in poly]
-                if len(rings[0]) >= 3:          # rings after the first are islands
-                    lakes.append({"outer": [_ll(p) for p in rings[0]], "holes": [[_ll(p) for p in r] for r in rings[1:] if len(r) >= 3]})
-                    for ring in poly:           # the shore, drawn like the coast
-                        coast += [[_ll(p) for p in part] for part in _clip_line(ring, box)]
+    water = osmwater.water(*box, clip=_clip_ring)
+    rivers = []
+    for f in _near_rivers(_source(RIVERS)["features"], lat, lon):
+        for line in _lines(f):
+            if _bbox_hits(line, box):
+                rivers += [[_ll(p) for p in part] for part in _clip_line(line, box)]
     OUT.mkdir(parents=True, exist_ok=True)
-    src = "Natural Earth 1:10m {} (public domain), cut to the weather map around home"
-    for kind, body in (("land", {"polygons": polys, "lakes": lakes}), ("coast", {"ways": coast}), ("rivers", {"ways": rivers})):
+    for kind, source, body in (("water", "OpenStreetMap contributors (ODbL), tiles by OpenFreeMap / OpenMapTiles", {"polygons": water}),
+                               ("rivers", "Natural Earth 1:10m rivers (public domain)", {"ways": rivers})):
         f = OUT / f"{kind}.json"
         tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"source": src.format(SOURCES[kind][7:]), "centre": [lat, lon], "rules": RULES, **body}, separators=(",", ":")))
+        tmp.write_text(json.dumps({"source": source, "centre": [lat, lon], "rules": RULES, **body}, separators=(",", ":")))
         tmp.replace(f)
-    log(f"Weather map built: {len(polys)} land areas, {len(lakes)} lakes, {len(coast)} coast lines, {len(rivers)} rivers")
+    log(f"Weather map built: {len(water)} pieces of water, {len(rivers)} rivers")
 
 
 if __name__ == "__main__":

@@ -241,6 +241,7 @@ def main():
         check("setup: place search finds a US place", code == 200 and place, str(d)[:200])
         found = (srv.req("/api/setup/places?q=" + urllib.request.quote("1600 Pennsylvania Avenue NW, Washington, DC"),
                          auth=True, timeout=60)[1] or {}).get("places", [])
+        check("setup: no result is listed twice", len({p["name"] for p in found}) == len(found), str([p["name"] for p in found]))
         check("setup: a street address finds its spot, with a time zone",
               found and abs(found[0]["lat"] - 38.898) < 0.01 and found[0]["timezone"] == "America/New_York", str(found[:1]))
         if place:
@@ -291,9 +292,25 @@ def main():
             check("location change: the radar is redrawn for the new place, all at once",
                   len(before) >= 12 and len(sets) == 1 and len(sets[0]) >= 12 and not sets[0] & before,
                   f"{len(before)} frames before; after the move, sets of {[len(x) for x in sets]}")
-            land = json.loads((tree / "server/data/map/land.json").read_text())
-            check("map: Fremont has Lake Washington beside it", land.get("lakes") and land.get("centre", [0])[0] == 47.651,
-                  f"{len(land.get('lakes', []))} lakes, centre {land.get('centre')}")
+            for _ in range(60):
+                w = json.loads((tree / "server/data/map/water.json").read_text())
+                if w.get("centre", [0])[0] == 47.651:
+                    break
+                time.sleep(1)
+
+            def inside(lat, lon, ring):
+                hit = False
+                for (a1, o1), (a2, o2) in zip(ring, ring[1:] + ring[:1]):
+                    if (a1 > lat) != (a2 > lat) and lon < o1 + (lat - a1) / (a2 - a1) * (o2 - o1):
+                        hit = not hit
+                return hit
+
+            def wet(lat, lon):
+                return any(inside(lat, lon, p["outer"]) and not any(inside(lat, lon, h) for h in p["holes"]) for p in w["polygons"])
+
+            check("map: Fremont has Puget Sound, Lake Washington and Lake Sammamish; downtown is dry",
+                  wet(47.65, -122.45) and wet(47.62, -122.255) and wet(47.60, -122.087) and not wet(47.6097, -122.3331),
+                  f"{len(w.get('polygons', []))} pieces")
             srv.req("/api/setup", "POST", {"home": {k: place[k] for k in ("lat", "lon", "name", "country")},
                                            "timezone": place["timezone"]}, auth=True)     # back, for what follows
         check("setup: changing needs the token", srv.req("/api/setup", "POST", {"units": None})[0] == 401)

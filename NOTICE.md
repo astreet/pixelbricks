@@ -24,7 +24,8 @@ None of this data is in the repository: the server fetches it while the apps run
 
 | Source | Used for | Terms |
 |---|---|---|
-| Natural Earth 1:10m (land, coastline, lakes, rivers) | the weather map, built for your location by setup | public domain |
+| Natural Earth 1:10m (rivers) | the weather map's river lines, cut for your location by setup | public domain |
+| OpenStreetMap, via OpenFreeMap's OpenMapTiles vector tiles | the weather map's sea and lakes, fetched for your location | ODbL: © OpenStreetMap contributors; tiles © OpenMapTiles, served free by OpenFreeMap |
 | RainViewer | rain radar | free with attribution: "Radar data: RainViewer" |
 | Open-Meteo | rain forecast, place search | CC BY 4.0: "Weather data by Open-Meteo.com" |
 | National Weather Service (api.weather.gov) | US warnings and temperatures | US government work, public domain |

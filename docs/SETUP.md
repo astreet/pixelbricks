@@ -57,8 +57,7 @@ Mac, and only talks to this Mac. Nobody else on the network can pair it without 
 ## 5. Settings
 
 On the Setup page:
-- **Location**: a street address, a postcode, or a town or city. The weather map is centred here (its coastline and rivers are fetched once,
-  about 30 MB), times use its time zone, and the units follow its country (°F, a 12-hour clock and miles in the US).
+- **Location**: a street address, a postcode, or a town or city. The weather map is centred here (its water and rivers are fetched once, about 10 MB), times use its time zone, and the units follow its country (°F, a 12-hour clock and miles in the US).
 - **Units**: change them if you like.
 - **Night**: optional hours when the panel is off.
 - **US warnings**: in the US, weather warnings and temperatures come from the National Weather Service with no key.

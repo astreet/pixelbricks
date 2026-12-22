@@ -99,8 +99,11 @@ def _addresses(q):
         a = r.get("address") or {}
         street = " ".join(x for x in (a.get("house_number"), a.get("road")) if x)
         town = next((a[k] for k in ("city", "town", "village", "hamlet", "municipality", "county") if a.get(k)), None)
-        label = ", ".join(dict.fromkeys(x for x in (street, town or r.get("name"), a.get("state"), a.get("country")) if x))
+        # the street, else what was found itself (a neighbourhood or postcode keeps its name), then where it is
+        label = ", ".join(dict.fromkeys(x for x in (street or r.get("name"), town, a.get("state"), a.get("country")) if x))
         lat, lon = float(r["lat"]), float(r["lon"])
+        if any(p["name"] == label for p in out):        # the same address twice, metres apart
+            continue
         out.append({"name": label, "lat": lat, "lon": lon, "timezone": _timezone(lat, lon),
                     "country": (a.get("country_code") or "").upper() or None})
     return out
