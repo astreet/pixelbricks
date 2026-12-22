@@ -133,3 +133,18 @@ The phone sends the token as `Authorization: Bearer <token>`; `PixelbricksUI.aut
 
 If you share a plugin, say where anything you copied came from (a comment at the top of the file), and include the
 licence of any font or data it ships with.
+
+## Weather sources
+
+The weather app gets warnings and temperatures for the US itself (National Weather Service). Other places come from a
+**weather source module**: a `lib/weather_NAME.py` in any root, each providing any of
+
+- `warnings()`: `[{"level": "RED" | "AMBER" | "YELLOW", "label": "Flood Warning", "from": epoch or None,
+  "to": epoch or None, "active": bool}]` (or `"types": ["RAIN"]` in place of `"label"`);
+- `temps()`: `[(epoch, °C)]` measured near home, oldest first, or `None`;
+- `hourly()`: `[(epoch, mm per hour, chance of rain %)]`, or `None`;
+- `SETUP`: `{"title", "note", "keys": {file name: label}, "shown": fn}`, a card on the Setup tab for its keys (saved in
+  the config directory).
+
+A source returns nothing when it has nothing for where the panel is. The repo ships `modules/uk-metoffice/` (the UK);
+each folder in `modules/` is a root that is always loaded.

@@ -23,8 +23,9 @@ errors = {}    # file name -> traceback text
 
 
 def roots():
-    """server/ first, then each extra root that exists."""
-    return [SERVER] + [r for r in config.extra_dirs() if r.is_dir()]
+    """server/ first, then the modules shipped with the repo (modules/*), then each extra root that exists."""
+    return [SERVER] + sorted(d for d in (config.ROOT / "modules").glob("*") if d.is_dir()) \
+        + [r for r in config.extra_dirs() if r.is_dir()]
 
 
 def _libs():

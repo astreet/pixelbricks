@@ -17,6 +17,7 @@ import pixelbricks
 import mapdata
 import pairing
 import simbin
+import weather
 from pixelbricks import HttpError, Route
 
 UA = {"User-Agent": pixelbricks.USER_AGENT}
@@ -81,6 +82,9 @@ def state(req):
         "units": config.units(),
         "schedule": c.get("schedule"),
         "keys": [{"name": k, "group": g, "label": v, "set": (config.DIR / k).exists()} for k, (g, v) in KEYS.items()],
+        "cards": [{"title": c["title"], "note": c["note"],
+                   "keys": [{"name": k, "label": v, "set": (config.DIR / k).exists()} for k, v in c["keys"].items()]}
+                  for c in weather.setup_cards()],
         "phone_url": _phone_url(req),
     }
 
@@ -151,6 +155,7 @@ def save(req):
             raise HttpError(400, "home is off the map")
         out["home"] = {"lat": round(lat, 5), "lon": round(lon, 5), "name": str(h.get("name") or "")[:80]}
         if h.get("country"):        # a new place sets the units its country uses (changeable below)
+            out["home"]["country"] = str(h["country"])[:2].upper()     # which weather sources apply
             out["units"] = config.units_for(str(h["country"])[:2])
     if "timezone" in b:
         from zoneinfo import ZoneInfo
@@ -187,7 +192,8 @@ def set_key(req):
     """Store (or with an empty value, remove) one of the optional keys."""
     b = req.json()
     name, value = b.get("name"), (b.get("value") or "").strip()
-    if name not in KEYS:
+    labels = {**{k: v for k, (_, v) in KEYS.items()}, **weather.source_keys()}
+    if name not in labels:
         raise HttpError(400, "unknown key")
     f = config.DIR / name
     if not value:
@@ -199,7 +205,7 @@ def set_key(req):
         tmp.touch(mode=0o600)
         tmp.write_text(value + "\n")
         tmp.replace(f)
-    pixelbricks.log_event(f"Key {'removed' if not value else 'saved'}: {KEYS[name][1]}")
+    pixelbricks.log_event(f"Key {'removed' if not value else 'saved'}: {labels[name]}")
     return {"ok": True}
 
 

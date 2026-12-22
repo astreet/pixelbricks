@@ -457,32 +457,43 @@ def forecast_text():
 OBS_MAX_AGE_S = 90 * 60     # a reading more than this much older than a radar picture is not shown for it
 
 
-def _local():
-    """A root's own source for where it is: lib/weather_local.py, with warnings() (the weather app's warning form),
-    temps() ([(epoch, C)] measured near home, or None) and hourly() ([(epoch, mm/h, chance of rain %)], or None).
-    None if no root has one."""
-    try:
-        return importlib.import_module("weather_local")
-    except ModuleNotFoundError as e:
-        if e.name != "weather_local":
-            raise
-        return None
+def _sources():
+    """The weather source modules: every lib/weather_*.py in a root (the ones in modules/, and your own). Each may have
+    warnings() (the weather app's warning form), temps() ([(epoch, C)] measured near home, or None), hourly()
+    ([(epoch, mm/h, chance of rain %)], or None) and SETUP (its keys, for the Setup tab)."""
+    import apps
+    return [importlib.import_module(n) for n in apps._libs() if n.startswith("weather_")]
+
+
+def _first(what):
+    for m in _sources():
+        found = getattr(m, what, lambda: None)()
+        if found is not None:
+            return found
+    return None
 
 
 def local_warnings():
-    m = _local()
-    return m.warnings() if m else []
+    return [w for m in _sources() for w in getattr(m, "warnings", list)()]
 
 
 def hourly():
-    m = _local()
-    return m.hourly() if m else None
+    return _first("hourly")
+
+
+def setup_cards():
+    """What the sources want on the Setup tab: [SETUP], those whose "shown" says so."""
+    return [m.SETUP for m in _sources() if hasattr(m, "SETUP") and m.SETUP["shown"]()]
+
+
+def source_keys():
+    """{key file name: label} of every source, shown or not."""
+    return {k: v for m in _sources() for k, v in getattr(m, "SETUP", {}).get("keys", {}).items()}
 
 
 def _readings():
-    """Measured temperatures near home: a root's own source, else the nearest National Weather Service station's (US)."""
-    m = _local()
-    rows = m.temps() if m else None
+    """Measured temperatures near home: a source module's, else the nearest National Weather Service station's (US)."""
+    rows = _first("temps")
     if rows is not None:
         return rows
     import nws

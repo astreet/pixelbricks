@@ -68,18 +68,26 @@
     }
     $("#su-night-times").classList.toggle("hidden", !$("#su-night").checked);
 
-    for (const [group, keys] of [["flightaware", $("#su-fa-keys")]]) {
-      if (keys.contains(document.activeElement)) continue;
-      keys.innerHTML = st.keys.filter((k) => k.group === group).map((k) => `<li><span>${esc(k.label)}</span> ${k.set ? '<span class="good small">set</span>' : '<span class="dim small">not set</span>'}
-        <form data-name="${esc(k.name)}"><input type="password" autocomplete="off" placeholder="${k.set ? "Replace key" : "Paste key"}"><button class="btn ghost" type="submit">Save</button>${k.set ? '<button class="btn ghost" type="button" data-clear>Remove</button>' : ""}</form></li>`).join("");
-      keys.querySelectorAll("form").forEach((f) => {
-        const send = async (value) => { try { await post("/api/setup/key", { name: f.dataset.name, value }); msg("Saved."); refresh(); } catch (err) { msg(err.message); } };
-        f.onsubmit = (e) => { e.preventDefault(); send(f.querySelector("input").value); };
-        const clr = f.querySelector("[data-clear]");
-        if (clr) clr.onclick = () => send("");
-      });
+    // Key lists: FlightAware's, and a card for each weather source that has something to set here.
+    const cards = $("#su-cards");
+    if (!cards.contains(document.activeElement)) {
+      cards.innerHTML = st.cards.map((c, i) => `<section class="card"><h2>${esc(c.title)}</h2><p class="dim small">${esc(c.note)}</p><ul class="su-keys" data-card="${i}"></ul></section>`).join("");
+      st.cards.forEach((c, i) => fillKeys(cards.querySelector(`[data-card="${i}"]`), c.keys));
     }
+    fillKeys($("#su-fa-keys"), st.keys.filter((k) => k.group === "flightaware"));
     if (st.phone_url && st.phone_url !== qrFor) drawQr(st.phone_url);
+  }
+
+  function fillKeys(list, keys) {
+    if (list.contains(document.activeElement)) return;
+    list.innerHTML = keys.map((k) => `<li><span>${esc(k.label)}</span> ${k.set ? '<span class="good small">set</span>' : '<span class="dim small">not set</span>'}
+      <form data-name="${esc(k.name)}"><input type="password" autocomplete="off" placeholder="${k.set ? "Replace key" : "Paste key"}"><button class="btn ghost" type="submit">Save</button>${k.set ? '<button class="btn ghost" type="button" data-clear>Remove</button>' : ""}</form></li>`).join("");
+    list.querySelectorAll("form").forEach((f) => {
+      const send = async (value) => { try { await post("/api/setup/key", { name: f.dataset.name, value }); msg("Saved."); document.activeElement.blur(); refresh(); } catch (err) { msg(err.message); } };
+      f.onsubmit = (e) => { e.preventDefault(); send(f.querySelector("input").value); };
+      const clr = f.querySelector("[data-clear]");
+      if (clr) clr.onclick = () => send("");
+    });
   }
 
   async function drawQr(text) {

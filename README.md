@@ -14,7 +14,7 @@ Included apps:
 
 | App | What it shows | Needs |
 |---|---|---|
-| `weather` | rain radar around home, temperature, warnings; a 2-hour rain chart | nothing (in the US, warnings and temperatures from the National Weather Service) |
+| `weather` | rain radar around home, temperature, warnings; a 2-hour rain chart | nothing (in the US, warnings and temperatures from the National Weather Service; in the UK, from the Met Office with free keys) |
 | `planes` (flight radar) | a card for the plane you could look up and see (route, type, height, where to look), else a radar of the aircraft around with the nearest major airport | nothing: free ADS-B feeds over the internet, no antenna |
 | `flight` | one flight followed from gate to gate, with a globe | a FlightAware AeroAPI key |
 | `demo/*` | every widget the panel can draw (hidden: add `"demo"` to `server/show.json` to list them) | |
@@ -46,6 +46,7 @@ Included apps:
 server/     the Mac side: HTTP server, scenes, apps, the phone app (server/web), pairing and firmware updates
 firmware/   the panel (PlatformIO): renderer, Wi-Fi setup, pairing, signed updates over Wi-Fi
 sim/        the same renderer for the Mac (PNG) and the browser (WebAssembly), and its tests
+modules/    optional add-ons that are always loaded (the UK Met Office weather source)
 examples/   a starter app and phone-app tab to copy
 tests/      end-to-end tests: a fake panel pairs, streams and updates against a fresh install
 hardware/   wiring, power and first-flash notes

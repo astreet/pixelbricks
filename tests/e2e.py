@@ -443,6 +443,35 @@ def main():
               len(demos) == 3 and all(code == 200 and sc.get("nodes") for code, sc, _ in drawn), str(demos))
         show_file.write_text(default_show)
 
+        # ---- weather sources: the UK module's card, and a source of your own -------------------------------------
+        def put_home(lat, lon, country, tz):
+            srv.req("/api/setup", "POST", {"home": {"lat": lat, "lon": lon, "country": country}, "timezone": tz}, auth=True)
+            return [c["title"] for c in srv.req("/api/setup", auth=True)[1].get("cards", [])]
+
+        where = json.loads((conf / "config.json").read_text())
+        uk = put_home(51.5074, -0.1278, "GB", "Europe/London")
+        check("weather sources: a UK location offers the Met Office keys", "Met Office (UK)" in uk, str(uk))
+        code, d, _ = srv.req("/api/setup/key", "POST", {"name": "metoffice_nswws_key", "value": ""}, auth=True)
+        check("weather sources: its keys can be saved and removed", code == 200, str(d))
+        us = put_home(38.0293, -78.4767, "US", "America/New_York")
+        check("weather sources: a US location doesn't", us == [], str(us))
+        mine_src = tmp / "my-source" / "lib"
+        mine_src.mkdir(parents=True)
+        (mine_src / "weather_test.py").write_text(
+            "def warnings():\n    return [{'level': 'RED', 'label': 'Test Warning', 'from': None, 'to': None, 'active': True}]\n")
+        cfg = json.loads((conf / "config.json").read_text())
+        (conf / "config.json").write_text(json.dumps({**cfg, "extra": [str(mine_src.parent)]}))
+        seen = False
+        for _ in range(90):
+            time.sleep(1)
+            sc = srv.req("/scene.json?app=weather", timeout=40)[1]
+            if any("TEST WARNING" in (n.get("text") or "") for n in sc.get("nodes", [])):
+                seen = True
+                break
+        check("weather sources: a source of your own shows its warning on the radar", seen,
+              str([n.get("text") for n in sc.get("nodes", []) if n.get("text")]) + str(srv.req("/api/apps")[1].get("errors"))[-300:])
+        (conf / "config.json").write_text(json.dumps(where))
+
         # ---- your own folder ------------------------------------------------------------------------------------
         mine = tmp / "my-panel"
         shutil.copytree(tree / "examples", mine)

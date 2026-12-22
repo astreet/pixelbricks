@@ -30,6 +30,7 @@ None of this data is in the repository: the server fetches it while the apps run
 | RainViewer | rain radar | free with attribution: "Radar data: RainViewer" |
 | Open-Meteo | rain forecast, place search | CC BY 4.0: "Weather data by Open-Meteo.com" |
 | National Weather Service (api.weather.gov) | US warnings and temperatures | US government work, public domain |
+| Met Office Weather DataHub (optional keys, `modules/uk-metoffice/`) | UK warnings, temperatures, chance of rain | Met Office DataHub terms (Open Government Licence for most products) |
 | adsb.fi, adsb.lol | aircraft positions | adsb.fi: free for personal use; adsb.lol: ODbL |
 | adsbdb | flight routes | free API |
 | vradarserver standing-data | airport positions | see its repository |

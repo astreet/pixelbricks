@@ -9,6 +9,7 @@ server/data/geo/src/.
 import json
 import math
 import sys
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -151,7 +152,17 @@ def _ll(p):
     return [round(p[1], 5), round(p[0], 5)]      # files hold [lat, lon]
 
 
+_building = threading.Lock()
+
+
 def build(log=print):
+    """Build the current home's map. One at a time: after two moves in quick succession the older build must not finish
+    last and overwrite the newer one (each reads the home once it has its turn)."""
+    with _building:
+        _build(log)
+
+
+def _build(log):
     """Fetch the water and cut the rivers for the current home, and write them to server/data/map/."""
     lat, lon = config.home()
     box = _box(lat, lon)
