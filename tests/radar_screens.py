@@ -13,26 +13,29 @@ import planes  # noqa: E402
 plane = {"hex": "a", "callsign": "ASA12", "type": "B739", "type_name": "Boeing 737-900", "alt": 8200, "gs": 287, "rate": -900,
          "dst": 0.8, "brg": 260, "track": 10, "ground": False}
 low = dict(plane, hex="b", dst=6.0, alt=4000)
-route = {"origin": {"iata": "SFO"}, "dest": {"iata": "SEA"}, "airline": "Alaska Airlines", "flight": "AS12"}
+route = {"origin": "SFO", "dest": "SEA", "airline": "Alaska Airlines", "flight": "AS12"}
 window = (225.0, 90.0, 5.0, 60.0)          # SW to NW
 
-# routes from the free tables are dropped when the plane cannot be on them
-import adsb  # noqa: E402
-jfk, sfo, rsw, sea, cdg = (40.64, -73.78), (37.62, -122.38), (26.54, -81.76), (47.45, -122.31), (49.01, 2.55)
-at = lambda lat, lon, alt: {"lat": lat, "lon": lon, "alt": alt}
-assert not adsb.plausible(at(47.66, -122.36, 4000), jfk, sfo), "coming into Seattle is not JFK to SFO"
-assert not adsb.plausible(at(47.66, -122.36, 35000), jfk, sfo), "nor is passing high over it"
-assert adsb.plausible(at(47.66, -122.36, 4000), rsw, sea), "the real one fits"
-assert adsb.plausible(at(40.9, -112.0, 36000), jfk, sfo), "over Utah on the way is fine"
-assert adsb.plausible(at(49.02, 2.40, 1500), cdg, jfk), "just off the runway"
-assert adsb.plausible(at(62.0, -45.0, 37000), cdg, sfo), "a long flight north over Greenland"
+# routes: FlightAware's flight that is in the air now; without a key, or for a private plane, nothing is asked
+import radar_routes  # noqa: E402
+import aeroapi  # noqa: E402
+# never the real key or cache, whoever runs this: a lookup costs money
+nowhere = pathlib.Path(tempfile.mkdtemp())
+aeroapi.KEY_FILE, radar_routes.CACHE = nowhere / "no-key", nowhere / "routes.json"
+flying = {"actual_off": "2026-01-01T10:00:00Z", "actual_on": None, "ident_iata": "AS12", "origin": {"code_iata": "SFO"},
+          "destination": {"code_iata": "SEA"}}
+landed = dict(flying, actual_on="2026-01-01T12:00:00Z", origin={"code_iata": "JFK"})
+assert radar_routes.parse({"flights": [landed, flying]}) == {"origin": "SFO", "dest": "SEA", "flight": "AS12"}
+assert radar_routes.parse({"flights": [landed]}) is None and radar_routes.parse(None) is None
+assert radar_routes.lookup("ASA12")[1] == radar_routes.NO_KEY
+assert radar_routes.lookup("N123AB")[1] == radar_routes.UNKNOWN
 
 assert planes.pick([low], None) is None, "a low plane far off is not overhead"
 assert planes.pick([plane, low], None)["hex"] == "a", "the one overhead"
 assert planes.pick([low], window)["hex"] == "b", "in the window"
 assert planes.pick([dict(low, brg=90)], window) is None, "behind you"
 
-screens = {"card": planes.card_scene(plane, route, [plane, low]), "window": planes.card_scene(low, None, [plane, low], window),
+screens = {"card": planes.card_scene(plane, route, [plane, low]), "window": planes.card_scene(low, None, [plane, low], window, radar_routes.NO_KEY),
            "map": planes.radar_scene([plane, low], ("SEA", 23.0, 190.0), 26.0),
            "map-window": planes.radar_scene([plane, low], None, 30.0, window)}
 with tempfile.TemporaryDirectory() as d:

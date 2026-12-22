@@ -7,8 +7,8 @@ between updates, with the nearest major airport marked.
 Which plane gets a card: until you say what you can see (the app's settings), one flying more or less overhead. With your
 window set (which way it looks and how high), a plane inside it, the strip is the view out of it, and the map shows it.
 
-Positions come from the free ADS-B feeds over the internet (server/adsb.py), so no antenna is needed. Routes come from
-adsbdb when it knows the callsign; airports from Natural Earth. Distances follow the units setting.
+Positions come from the free ADS-B feeds over the internet (server/adsb.py), so no antenna is needed. Routes come from FlightAware, with your key
+(radar_routes.py); airports from Natural Earth. Distances follow the units setting.
 """
 import math
 import pathlib
@@ -21,6 +21,7 @@ import airline_logos  # noqa: E402
 import config  # noqa: E402
 import mapdata  # noqa: E402
 import planeart  # noqa: E402
+import radar_routes  # noqa: E402
 import scene as sb  # noqa: E402
 
 AMBER, WHITE, DIM, LOOK = "#ff9600", "#e6e6e6", "#6e4100", "#ffdc00"
@@ -45,6 +46,14 @@ SETTINGS = {"planes": [{
                {"name": "to", "label": "Right edge of the view (direction)", "type": "choice", "choices": list(POINTS)},
                {"name": "min_up", "label": "Lowest you can see (degrees up)", "type": "number", "min": 0, "max": 80, "default": 5},
                {"name": "max_up", "label": "Highest you can see (degrees up)", "type": "number", "min": 10, "max": 90, "default": 60}],
+}, {
+    "title": "Routes need a FlightAware key",
+    "note": "Where a plane is flying from and to comes from FlightAware AeroAPI (flightaware.com/aeroapi/portal; the same key "
+            "as the flight tracker's). Without a key the card shows everything but the route. Each plane looked up costs about "
+            "half a cent; calls stop at $5 a month.",
+    "section": "planes",
+    "keys": {"aeroapi_key": "AeroAPI key"},
+    "fields": [{"name": "routes_per_day", "label": "Most lookups in a day", "type": "number", "min": 0, "max": 200, "default": radar_routes.PER_DAY}],
 }]}
 
 
@@ -193,13 +202,16 @@ def _sky_strip(p, others, view):
     return nodes + glyph
 
 
-def card_scene(p, route, others, view=None):
+def card_scene(p, route, others, view=None, note=""):
+    """route: {"origin", "dest", "flight", "airline"} (airport codes, None when not known); note says why they aren't."""
     _, per_unit, unit = _units()
     logo = airline_logos.lookup(p["callsign"])
     x0 = 2 + LOGO + 2 if logo else 2
     room = RIGHT - x0
-    callsign = (route or {}).get("flight") or p["callsign"]
-    airline = (route or {}).get("airline") or ""
+    route = route or {}
+    callsign = route.get("flight") or p["callsign"]
+    airline = route.get("airline") or ""
+    known = bool(route.get("origin") and route.get("dest"))
     kind = p.get("type_name") or p.get("type") or ""
     nodes = []
     if logo:
@@ -209,15 +221,15 @@ def card_scene(p, route, others, view=None):
         nodes.append(_text("callsign", x0, 2, callsign, AMBER, w=54))
         if airline:
             nodes.append(_text("airline", 58, 2, airline, DIM, w=RIGHT - 58, align="right"))
-    if route and _route_width(route["origin"]["iata"], route["dest"]["iata"]) <= room:
-        nodes += _route(route["origin"]["iata"], route["dest"]["iata"], x0, 10)
+    if known and _route_width(route["origin"], route["dest"]) <= room:
+        nodes += _route(route["origin"], route["dest"], x0, 10)
         detail = kind
-    elif route:                                        # codes too wide for the big font beside the logo
-        nodes.append(_text("route", x0, 14, f"{route['origin']['iata']}>{route['dest']['iata']}", WHITE, w=room))
+    elif known:                                        # codes too wide for the big font beside the logo
+        nodes.append(_text("route", x0, 14, f"{route['origin']}>{route['dest']}", WHITE, w=room))
         detail = kind
     else:
         nodes.append(_text("headline", x0, 14, kind or p["callsign"], WHITE, w=room))
-        detail = "route unknown"
+        detail = note
     nodes.append(_text("detail", x0, 26, detail, DIM, w=RIGHT - 38 - x0))
     nodes.append(_text("dist", RIGHT - 36, 26, f"{p['dst'] * NM_KM / per_unit:.1f}{unit}", DIM, w=36, align="right"))
     rate = p.get("rate") or 0
@@ -282,7 +294,8 @@ def radar():
         return sb.message_scene("FLIGHT RADAR", f"No flight data right now ({e})")
     best = pick(planes, view)
     if best:
-        return card_scene(best, adsb.route(best), planes, view)
+        route, note = radar_routes.lookup(best["callsign"])
+        return card_scene(best, route, planes, view, note)
     return radar_scene(planes, airport, range_km, view)
 
 

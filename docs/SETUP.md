@@ -63,7 +63,7 @@ On the Setup page:
 - **US warnings**: in the US, weather warnings and temperatures come from the National Weather Service with no key.
 
 - **Each app's settings** are on its own page (Apps tab, **Settings** under the app): the flight radar's view from your
-  window, the flight tracker's FlightAware key, and in the UK the weather app's free Met Office keys.
+  window, a FlightAware key (needed by the flight tracker, and for the routes on the flight radar), and in the UK the weather app's free Met Office keys.
 - **Your phone**: scan the code (on the same Wi-Fi) to open the app on your phone, allowed to change things. Add it to
   the home screen.
 

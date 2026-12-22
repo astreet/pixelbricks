@@ -1,7 +1,7 @@
-"""FlightAware AeroAPI: flight schedules, status, filed routes and positions, for tracking one flight.
+"""FlightAware AeroAPI: flight schedules, status, filed routes and positions, for the flight tracker and the radar's routes.
 
 Optional. Needs a key (https://www.flightaware.com/aeroapi/portal: the Personal tier has no monthly fee and includes a
-few dollars of calls a month), saved on the Setup page as ~/.config/pixelbricks/aeroapi_key. Every call is charged, so
+few dollars of calls a month), saved from the app's settings as ~/.config/pixelbricks/aeroapi_key. Every call is charged, so
 each is counted against a monthly spending cap (config "aeroapi": {"monthly_usd": 5}, default 5): past it, calls stop
 until the next month instead of running up a bill.
 """
@@ -58,7 +58,7 @@ def get(path, kind):
     """GET an AeroAPI path ("/flights/BA117"), counted as a call of `kind` (see COST). None when FlightAware answers
     404. Raises Unavailable."""
     if not available():
-        raise Unavailable("no FlightAware key (Setup page)")
+        raise Unavailable("no FlightAware key (the app's settings)")
     if not _spend(kind):
         raise Unavailable("this month's FlightAware budget is used up")
     req = urllib.request.Request(BASE + path, headers={"x-apikey": KEY_FILE.read_text().strip(),
