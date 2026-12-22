@@ -66,7 +66,8 @@ about 17 px). Measure with `sb.text_width(font, text)`, never by counting charac
 - `globe`: a spinning Earth with routes.
 - **Properties on any node:** `blink`, and `show_ms` for slides that take turns.
 
-[SCENE_PROTOCOL.md](SCENE_PROTOCOL.md) has them all, and the `demo/*` apps show each one.
+[SCENE_PROTOCOL.md](SCENE_PROTOCOL.md) has them all, and the `demo/*` apps show each one (hidden until you add `"demo"` to your
+`show.json`).
 
 **Layout:** a 2 px margin and 2 px gaps make a 128 x 64 screen look deliberate. [DESIGN.md](DESIGN.md) has the rules the
 built-in apps follow.

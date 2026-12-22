@@ -26,7 +26,7 @@ A relative path is relative to the repo. `examples/` is a root with one of each 
 its own `show.json`, which replaces it (the last root that has one wins), so add your own apps and tabs there:
 
 ```json
-["weather", "planes", "flight", "demo", "off", "setup", "my-app", "my-tab"]
+["weather", "planes", "flight", "off", "setup", "my-app", "my-tab"]
 ```
 
 ## Apps

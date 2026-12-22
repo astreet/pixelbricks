@@ -213,7 +213,8 @@ def main():
         check("first screen: weather, asking for the location", srv.req("/api/status")[1]["panel"]["app"] == "weather"
               and "location" in words.lower(), words[:200])
         check("apps: no made-up warning screens in a normal install", not any("/sim-" in a for a in apps), str(apps))
-        check("apps: the public apps are there", {"weather", "planes", "flight", "demo/widgets", "off"} <= set(apps), str(apps))
+        check("apps: the public apps are there", {"weather", "planes", "flight", "off"} <= set(apps), str(apps))
+        check("apps: the demo screens are not listed", not any(a.startswith("demo") for a in apps), str(apps))
         check("apps: the example app is not (examples load only when added to config)", "hello" not in apps)
         tabs = [t["id"] for t in srv.req("/api/tabs")[1]["tabs"]]
         check("web: tabs include setup and the flight controls", {"setup", "flight"} <= set(tabs), str(tabs))
@@ -303,7 +304,7 @@ def main():
         check("telemetry: the panel shows as connected, with its id", st["connected"] and st["reported"].get("id") == PANEL_ID)
         conn = [p for p in srv.req("/api/setup", auth=True)[1]["panels"] if p["id"] == PANEL_ID]
         check("telemetry: Setup lists it as connected", conn and conn[0]["connected"])
-        srv.req("/api/panel", "POST", {"app": "demo/widgets"}, auth=True)
+        srv.req("/api/panel", "POST", {"app": "flight"}, auth=True)
         scenes = read_scene_events(srv.base, f"/stream?id={PANEL_ID}&up=13", 2,
                                    during=lambda: srv.req("/api/panel", "POST", {"app": "off"}, auth=True))
         check("stream: the panel gets the scene, then a new one when the app changes",
@@ -383,6 +384,16 @@ def main():
         (conf / "config.json").write_text(json.dumps(cfg))
         (tree / "server/apps/weather.py").touch()
 
+        show_file = tree / "server/show.json"
+        default_show = show_file.read_text()
+        show_file.write_text(json.dumps(json.loads(default_show) + ["demo"]))
+        time.sleep(1)
+        demos = [a for a in srv.req("/api/apps")[1]["apps"] if a.startswith("demo")]
+        drawn = [srv.req(f"/scene.json?app={a}", timeout=40) for a in demos]
+        check("demo screens: listed and drawn when added to show.json",
+              len(demos) == 3 and all(code == 200 and sc.get("nodes") for code, sc, _ in drawn), str(demos))
+        show_file.write_text(default_show)
+
         # ---- your own folder ------------------------------------------------------------------------------------
         mine = tmp / "my-panel"
         shutil.copytree(tree / "examples", mine)
@@ -416,7 +427,7 @@ def main():
 
         # ---- the show list: your folder's show.json replaces server/show.json ------------------------------------
         public_apps = {x.split("/")[0] for x in apps}
-        check("show list: the default offers the public apps", public_apps == {"weather", "planes", "flight", "demo", "off"},
+        check("show list: the default offers the public apps", public_apps == {"weather", "planes", "flight", "off"},
               str(sorted(public_apps)))
         show = mine / "show.json"
         saved = show.read_text()

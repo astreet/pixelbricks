@@ -26,6 +26,13 @@ def _frame_clock(t):
     return config.clock(t)
 
 
+def _frame_age(t, newest):
+    """How old a radar picture is, shown beside its time so a past time is not read as the clock: "-40m", or "now" for
+    the latest one (the radar publishes every 10 minutes, a little late)."""
+    mins = round((time.time() - t) / 600) * 10
+    return "now" if newest and mins <= 20 else f"-{mins}m"
+
+
 STEP_S = 0.5      # seconds each past frame is shown
 HOLD_S = 2.5      # the newest frame (now) is held longer before the loop restarts
 
@@ -96,13 +103,16 @@ def radar_scene(warns=None):
         {"id": "scale.l", "type": "text", "x": 2 + bar + 2, "y": data.H - 7, "font": "tiny", "text": bar_label, "color": DIM},
     ]
     hdr_right = 0                            # right edge of the clock and temperature at their widest, for the warnings to avoid
+    ages = [_frame_age(t, newest=i == len(frames) - 1) for i, (t, _, _) in enumerate(frames)]
+    age_w = max(sb.text_width("tiny", a) for a in ages)     # one width for all, so the temperature stays put as they change
     for i, (t, _, _) in enumerate(frames):
-        hdr_right = max(hdr_right, 2 + sb.text_width("tiny", _frame_clock(t)))
+        age_x = 2 + sb.text_width("tiny", _frame_clock(t)) + 4
+        hdr_right = max(hdr_right, age_x + age_w)
+        nodes.append({"id": f"age{i}", "type": "text", "x": age_x, "y": 2, "font": "tiny", "text": ages[i], "color": WHITE, "show_ms": window(i)})
         nodes.append({"id": f"time{i}", "type": "text", "x": 2, "y": 2, "font": "tiny", "text": _frame_clock(t), "color": DIM, "show_ms": window(i)})
         temp = data.temp_at(t)               # measured temperature at the time of that frame, so it changes as the loop plays
         if temp is not None:
-            clock_w = sb.text_width("tiny", _frame_clock(t))
-            tx, txt = 2 + clock_w + 4, config.temperature(temp)
+            tx, txt = age_x + age_w + 4, config.temperature(temp)
             nodes.append({"id": f"temp{i}", "type": "text", "x": tx, "y": 2, "font": "tiny", "text": txt, "color": DIM, "show_ms": window(i)})
             dx = tx + sb.text_width("tiny", txt)     # the font has no degree sign: a 2 x 2 square, level with the top of the digits
             hdr_right = max(hdr_right, dx + 2)
@@ -130,7 +140,7 @@ def radar_scene(warns=None):
         widest = min(data.W - 3, max(sb.text_width("tiny", t) for t, _ in lines))
         box_w, box_h = widest + 3, PAD + LINE_PITCH * len(lines) - 2 + PAD     # 2 px padding each side of the ink, flush with the corner
         if hdr_right + 2 > data.W - box_w:       # no room for both: the warnings win, the clock and temperature are left out
-            nodes = [n for n in nodes if not n["id"].startswith(("time", "temp"))]
+            nodes = [n for n in nodes if not n["id"].startswith(("time", "temp", "age"))]
         nodes.append({"id": "warn", "type": "dim", "x": data.W - box_w, "y": 0, "w": box_w, "h": box_h, "amount": DIM_AMOUNT})
         for i, (text, level) in enumerate(lines):
             n = {"id": f"warn.{i}", "type": "text", "x": data.W - box_w, "y": PAD + i * LINE_PITCH, "w": RIGHT - (data.W - box_w),

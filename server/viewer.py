@@ -46,7 +46,7 @@ import pairing  # noqa: E402
 import scene as scene_builder  # noqa: E402
 from simbin import ensure_sim  # noqa: E402
 import schedule  # noqa: E402
-from panel import panel_app, set_panel_app  # noqa: E402  (shared with apps that switch the panel themselves)
+from panel import default_app, panel_app, set_panel_app  # noqa: E402  (shared with apps that switch the panel themselves)
 
 ROOT = config.ROOT
 SIM = ROOT / "sim"
@@ -107,7 +107,7 @@ def panel_scene_pair():
         try:
             body, h = get_scene(app)
         except KeyError:            # the app is gone (a plugin removed): show the default instead of nothing
-            app = config.get("default_app") or "off"
+            app = default_app()
             body, h = get_scene(app)
         sc = json.loads(body)
         key = f"{app}:{h}"

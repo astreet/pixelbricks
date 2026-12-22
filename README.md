@@ -17,7 +17,7 @@ Included apps:
 | `weather` | rain radar around home, temperature, warnings; a 2-hour rain chart | nothing (US warnings from the National Weather Service; UK from the Met Office with a free key) |
 | `planes` | a radar of the aircraft around home, and the nearest one's flight | nothing: free ADS-B feeds over the internet, no antenna |
 | `flight` | one flight followed from gate to gate, with a globe | a FlightAware AeroAPI key |
-| `demo/*` | every widget the panel can draw | |
+| `demo/*` | every widget the panel can draw (hidden: add `"demo"` to `server/show.json` to list them) | |
 
 ## Getting started
 
