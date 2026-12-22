@@ -25,10 +25,10 @@ They are often new to Terminal: say what each step does, and tell them exactly w
 |---|---|---|
 | **Join Wi-Fi** + QR code | no Wi-Fi yet | join its network with the phone, pick the home Wi-Fi on the page that opens |
 | **Couldn't join** | wrong Wi-Fi password, or a 5 GHz-only network | try again from the phone |
-| **No Mac yet** + QR code | on Wi-Fi, no server found | install, and check the Mac is on the same Wi-Fi (not a guest network) |
-| **Pair this panel** + 6 digits | found the Mac | the person types the code on the Setup page |
+| **No server** + QR code | on Wi-Fi, no server found | install, and check the server's computer is on the same Wi-Fi (not a guest network) |
+| **Pair this panel** + 6 digits | found the server | the person types the code on the Setup page |
 | **Paired** | done | set the Location on the Setup page |
-| **Can't find its Mac** | it was paired, the Mac is gone | is the server running? After 3 minutes it shows a code to pair with this Mac |
+| **Can't find server** | it was paired, the server is gone | is the server running? After 3 minutes it shows a code to pair with this server |
 
 `docs/SETUP.md` has every step in detail, including starting again from scratch.
 

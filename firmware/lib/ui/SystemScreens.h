@@ -28,7 +28,7 @@ struct ScreenInfo {
   int holdMs = 0;         // HoldBoot: how long the button has been held
 };
 
-// Where "No Mac yet" sends people (its QR code). Upper case so it fits the smallest code: GitHub ignores case in names.
+// Where "No server" sends people (its QR code). Upper case so it fits the smallest code: GitHub ignores case in names.
 // An override must stay upper case (A-Z, 0-9, " $%*+-./:") and short (up to 47 characters): anything else needs a
 // bigger code, taller than the panel.
 #ifndef PIXELBRICKS_SETUP_URL

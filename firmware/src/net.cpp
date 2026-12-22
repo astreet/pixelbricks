@@ -254,7 +254,7 @@ static void discover() {
   int n = MDNS.queryService("pixelbricks", "tcp");
   Lock l;
   // Multicast answers get lost. Without this one empty query made the panel forget a Mac it had just talked to, stop
-  // asking it for the pairing code, and show "No Mac yet" until a later query got through (80 s on one network).
+  // asking it for the pairing code, and show "No server" until a later query got through (80 s on one network).
   if (n <= 0 && (nCands || nOthers) && answeredMs && millis() - answeredMs < KEEP_SERVER_MS) return;
   nCands = 0;
   nOthers = 0;

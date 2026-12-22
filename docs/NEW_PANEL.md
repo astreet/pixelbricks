@@ -8,7 +8,7 @@ You need the panel and its power supply, a Mac that stays switched on, and your 
 2. Scan the code with your phone's camera to join the panel's own network (or join the **Pixelbricks-…** network it
    names in your phone's Wi-Fi settings).
 3. A page opens on your phone. Pick your home Wi-Fi, type its password and tap **Join**.
-4. The panel shows **No Mac yet**. If you scanned that screen's code to get here, this part is done.
+4. The panel shows **No server**. If you scanned that screen's code to get here, this part is done.
 
 The panel works with 2.4 GHz Wi-Fi only, and not with networks that have a sign-in page (hotels).
 [More help with Wi-Fi](SETUP.md#3-wi-fi).
@@ -26,7 +26,7 @@ Mac will do, for example [Claude Code](https://claude.com/claude-code), [Codex](
 3. Paste this and press Return:
 
    ```
-   I have a pixelbricks LED panel (https://github.com/astreet/pixelbricks) on my Wi-Fi, showing "No Mac yet".
+   I have a pixelbricks LED panel (https://github.com/astreet/pixelbricks) on my Wi-Fi, showing "No server".
    Set it up on this Mac: clone the repo into ~/pixelbricks, read its AGENTS.md, and install it. I'm new to this,
    so tell me whenever I need to click or type something, and help me pair the panel and choose my location.
    ```
@@ -47,9 +47,9 @@ Mac will do, for example [Claude Code](https://claude.com/claude-code), [Codex](
 
 The app keeps running in the background, also after a restart. You can close Terminal.
 
-## 3. Pair the panel with the Mac
+## 3. Pair the panel with the server
 
-Within a minute the panel finds the Mac and shows **Pair this panel** with a 6-digit code. Type the code on the Setup
+Within a minute the panel finds the server and shows **Pair this panel** with a 6-digit code. Type the code on the Setup
 page. The panel shows **Paired**.
 
 ## 4. Choose what it shows

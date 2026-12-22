@@ -65,7 +65,7 @@ std::string joining(const std::string &ssid) {
 }
 
 std::string joined(const std::string &ssid) {
-  return std::string(HEAD) + "<p>Connected to " + esc(ssid) + ". The panel now looks for its Mac and shows what to do next. You can close this page.</p>";
+  return std::string(HEAD) + "<p>Connected to " + esc(ssid) + ". The panel now looks for its server and shows what to do next. You can close this page.</p>";
 }
 
 }  // namespace portal

@@ -40,7 +40,7 @@ and shows a QR code for it.
 1. Scan the code with your phone's camera (or join Pixelbricks-XXXX in the phone's Wi-Fi settings).
 2. A page opens (if it does not, go to http://192.168.4.1). Pick your home network from the menu and type its password
    (a hidden network: choose **Other** and type its name).
-3. The panel shows **Joining**, then looks for the Mac. If the password was wrong it says so; try again.
+3. The panel shows **Joining**, then looks for the server. If the password was wrong it says so; try again.
 
 Only 2.4 GHz networks work (the board has no 5 GHz radio), and not ones with a sign-in page (hotels, some guest
 networks). Away from home, a phone's hotspot works: on an iPhone, turn on **Maximize Compatibility** so it uses 2.4 GHz,
@@ -48,11 +48,11 @@ and put the Mac on the same hotspot.
 
 ## 4. Pairing
 
-On your Wi-Fi the panel looks for the Mac (**No Mac yet**, with a QR code to these steps). Once it finds it, it shows a
+On your Wi-Fi the panel looks for the server (**No server**, with a QR code to these steps). Once it finds it, it shows a
 6-digit code. The Setup page lists the panel: type the code there.
 
-Pairing is how the panel learns this Mac's firmware signing key. From then on it installs only firmware signed by this
-Mac, and only talks to this Mac. Nobody else on the network can pair it without seeing the code on the panel.
+Pairing is how the panel learns this server's firmware signing key. From then on it installs only firmware signed by this
+server, and only talks to this server. Nobody else on the network can pair it without seeing the code on the panel.
 
 ## 5. Settings
 
@@ -69,24 +69,24 @@ On the Setup page:
 
 ## 6. Firmware updates
 
-`server/scripts/publish_firmware.sh` builds the firmware (PlatformIO, step 2), signs it with this Mac's key and offers
+`server/scripts/publish_firmware.sh` builds the firmware (PlatformIO, step 2), signs it with this server's key and offers
 it to the panel, which installs it within a few seconds and restarts. `publish_firmware.sh --bin FILE` signs and offers
-a firmware built elsewhere. A new build is on probation until it reaches this Mac: if it cannot
+a firmware built elsewhere. A new build is on probation until it reaches this server: if it cannot
 within 5 minutes, or keeps restarting, the panel goes back to the build it had and does not take that one again.
 
 ## Starting again
 
-On the Setup page, the panel's **Restart**, **Forget this Mac** (it shows a new pairing code, for pairing with another
-Mac) and **Forget Mac and Wi-Fi** (it opens its setup network) buttons. Before giving a panel away, use the last one.
+On the Setup page, the panel's **Restart**, **Forget this server** (it shows a new pairing code, for pairing with another
+server) and **Forget server and Wi-Fi** (it opens its setup network) buttons. Before giving a panel away, use the last one.
 
-**When its Mac is gone** (replaced, or the panel has moved house), there is nothing to do on the old one: once the panel
-has not heard from its Mac for three minutes it shows **Can't find its Mac** with a pairing code (after ten if it still
-had a picture up), and any Mac running
-pixelbricks on the same Wi-Fi can take it over by typing that code on its Setup page. If the old Mac comes back first,
+**When its server is gone** (replaced, or the panel has moved house), there is nothing to do on the old one: once the panel
+has not heard from its server for three minutes it shows **Can't find server** with a pairing code (after ten if it still
+had a picture up), and any computer running
+pixelbricks on the same Wi-Fi can take it over by typing that code on its Setup page. If the old server comes back first,
 nothing changes.
 
 Or hold the board's **BOOT** button (inside the case):
-- **5 seconds**, then let go: the panel forgets its Mac and shows a new pairing code (for a new Mac, or a new key).
+- **5 seconds**, then let go: the panel forgets its server and shows a new pairing code (for a new server, or a new key).
 - **10 seconds**, then let go: it forgets the Wi-Fi too and opens its setup network.
 
 The panel counts down while you hold it.
@@ -97,9 +97,9 @@ The panel counts down while you hold it.
 |---|---|
 | Connecting... | starting up, or Wi-Fi not reached yet (after a minute it opens its setup network) |
 | Join Wi-Fi | no Wi-Fi that works: see step 3 |
-| No Mac yet | on Wi-Fi, but no Mac answers. Is the Mac on, on the same Wi-Fi, and the server running (`./install.sh` again)? Guest networks often block devices finding each other. |
+| No server | on Wi-Fi, but no server answers. Is its computer on, on the same Wi-Fi, and the server running (`./install.sh` again)? Guest networks often block devices finding each other. |
 | Pair this panel | type the code on the Setup page |
-| Can't find its Mac | paired, but its Mac is not answering. Is it on? To use another Mac, type the code shown on that Mac's Setup page. |
+| Can't find server | paired, but its server is not answering. Is it on? To use another server, type the code shown on that server's Setup page. |
 | Set up needed | an app is missing a setting: the message says which |
 
 The server's log is in `logs/server.err.log`; the Setup page and the Device tab show what the panel reports.

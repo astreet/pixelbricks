@@ -62,7 +62,6 @@ void systemScene(JsonDocument &doc, Screen s, const ScreenInfo &in) {
       centred(nodes, "t", 10, "Phone connected", AMBER);
       centred(nodes, "a", 24, "Sign in to Wi-Fi", WHITE);
       centred(nodes, "b", 34, "on your phone", WHITE);
-      centred(nodes, "c", 46, "to set up the panel", DIM, "tiny");
       centred(nodes, "d", 56, "(or open 192.168.4.1)", DIM, "tiny");
       break;
     case Screen::Joining:
@@ -76,8 +75,8 @@ void systemScene(JsonDocument &doc, Screen s, const ScreenInfo &in) {
       centred(nodes, "b", 50, "and try again", DIM);
       break;
     case Screen::FindServer:    // the QR code (the setup steps) takes the left 62 px (systemOverlay)
-      line(nodes, "t", 64, 3, 62, "No Mac yet", AMBER);
-      line(nodes, "a", 64, 17, 62, "Install the app", WHITE, "tiny");
+      line(nodes, "t", 64, 3, 62, "No server", AMBER);
+      line(nodes, "a", 64, 17, 62, "Run the server", WHITE, "tiny");
       line(nodes, "b", 64, 25, 62, "on a Mac on", WHITE, "tiny");
       line(nodes, "c", 64, 33, 62, "this Wi-Fi.", WHITE, "tiny");
       line(nodes, "d", 64, 45, 62, "Scan for steps", DIM, "tiny");
@@ -96,11 +95,11 @@ void systemScene(JsonDocument &doc, Screen s, const ScreenInfo &in) {
       break;
     case Screen::ServerLost:
       if (!in.code[0]) {                         // the first few minutes: it may just be restarting
-        centred(nodes, "t", 14, "Can't find its Mac", AMBER);
+        centred(nodes, "t", 14, "Can't find server", AMBER);
         centred(nodes, "a", 30, "Is it on?", WHITE);
         break;
       }
-      centred(nodes, "t", 2, "Can't find its Mac", AMBER);
+      centred(nodes, "t", 2, "Can't find server", AMBER);
       centred(nodes, "a", 13, "or pair a new one:", WHITE);
       snprintf(buf, sizeof buf, "%.3s %.3s", in.code, in.code + 3);
       centred(nodes, "code", 24, buf, WHITE, "large");

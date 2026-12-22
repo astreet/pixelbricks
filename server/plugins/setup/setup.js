@@ -8,8 +8,8 @@
   // [command, button, confirmation (none: sent straight away)]: what holding BOOT does, without opening the case
   const COMMANDS = [
     ["restart", "Restart", ""],
-    ["forget_server", "Forget this Mac", "The panel forgets this Mac and shows a new pairing code (for pairing it with another Mac). Go ahead?"],
-    ["forget_wifi", "Forget Mac and Wi-Fi", "The panel forgets this Mac and the Wi-Fi, and opens its own setup network: it will be offline here until it is set up again. Go ahead?"],
+    ["forget_server", "Forget this server", "The panel forgets this server and shows a new pairing code (for pairing it with another one). Go ahead?"],
+    ["forget_wifi", "Forget server and Wi-Fi", "The panel forgets this server and the Wi-Fi, and opens its own setup network: it will be offline here until it is set up again. Go ahead?"],
   ];
   const msg = (t) => ($("#su-msg").textContent = t || "");
   const post = (path, body) => authApi(path, { method: "POST", body: JSON.stringify(body) });
