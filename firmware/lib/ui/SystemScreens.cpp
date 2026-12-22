@@ -60,9 +60,10 @@ void systemScene(JsonDocument &doc, Screen s, const ScreenInfo &in) {
     }
     case Screen::PhoneJoined:
       centred(nodes, "t", 10, "Phone connected", AMBER);
-      centred(nodes, "a", 26, "Choose your Wi-Fi", WHITE);
-      centred(nodes, "b", 36, "on the phone", WHITE);
-      centred(nodes, "c", 54, "or open 192.168.4.1", DIM, "tiny");
+      centred(nodes, "a", 24, "Sign in to Wi-Fi", WHITE);
+      centred(nodes, "b", 34, "on your phone", WHITE);
+      centred(nodes, "c", 46, "to set up the panel", DIM, "tiny");
+      centred(nodes, "d", 56, "(or open 192.168.4.1)", DIM, "tiny");
       break;
     case Screen::Joining:
       centred(nodes, "t", 18, "Joining", AMBER);

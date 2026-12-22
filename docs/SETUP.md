@@ -5,18 +5,21 @@ mini is ideal), a 2.4 GHz Wi-Fi network, and a phone.
 
 ## 1. The Mac
 
+In Terminal (⌘ Space, `Terminal`):
+
 ```sh
-git clone <this repo> led-wall
-cd led-wall
-./install.sh
+git clone https://github.com/astreet/pixelbricks ~/pixelbricks && ~/pixelbricks/install.sh
 ```
+
+If a window offers to install the command line developer tools, click **Install**, wait, then run the line again.
+Later, `~/pixelbricks/install.sh` on its own runs the installer again.
 
 It checks for Apple's command line tools (and asks you to install them if they are missing), creates
 `~/.config/pixelbricks/` with an API token and a firmware signing key, installs the server as a login item so it is always
 running, and opens the **Setup** page in your browser.
 
 If macOS asks whether Python may accept incoming network connections, choose **Allow**: the panel and your phone connect
-to it. Running `./install.sh` again is safe; it keeps your settings, token and key.
+to it. Running `install.sh` again is safe; it keeps your settings, token and key.
 
 ## 2. Firmware on a new board (once, over USB)
 
@@ -35,7 +38,8 @@ When the panel has no Wi-Fi it knows (or cannot reach it for a minute), it opens
 and shows a QR code for it.
 
 1. Scan the code with your phone's camera (or join Pixelbricks-XXXX in the phone's Wi-Fi settings).
-2. A page opens (if it does not, go to http://192.168.4.1). Choose your home network and type its password.
+2. A page opens (if it does not, go to http://192.168.4.1). Pick your home network from the menu and type its password
+   (a hidden network: choose **Other** and type its name).
 3. The panel shows **Joining**, then looks for the Mac. If the password was wrong it says so; try again.
 
 Only 2.4 GHz networks work (the board has no 5 GHz radio), and not ones with a sign-in page (hotels, some guest

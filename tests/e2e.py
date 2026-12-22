@@ -33,6 +33,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import os
 import shutil
 import socket
@@ -380,7 +381,7 @@ def main():
         show.write_text(saved)
 
         # ---- the panel's own screens --------------------------------------------------------------------------------
-        for screen, want_qr in (("wifi", "WIFI:S:Pixelbricks-3F9A;;"), ("find", None), ("lost", None), ("pair", None)):
+        for screen, want_qr in (("wifi", "WIFI:S:Pixelbricks-3F9A;;"), ("phone", None), ("find", None), ("lost", None), ("pair", None)):
             out = tmp / f"sys-{screen}.png"
             rr = subprocess.run([str(sim), f"system:{screen}", str(out), "0"], capture_output=True, text=True)
             ok = rr.returncode == 0
@@ -391,6 +392,27 @@ def main():
                 check(f"screens: {screen} QR code reads", ok, text)
             else:
                 check(f"screens: {screen} renders", ok, rr.stderr)
+
+        # ---- the setup network's page (firmware/lib/portal, built for the Mac) -----------------------------------
+        page = tmp / "portal_page"
+        rr = subprocess.run(["c++", "-std=c++17", "-I", str(tree / "firmware/lib/portal"), str(tree / "tests/portal_page.cpp"),
+                             str(tree / "firmware/lib/portal/Portal.cpp"), "-o", str(page)], capture_output=True, text=True)
+        check("setup page: builds on the Mac", rr.returncode == 0, rr.stderr[-300:])
+        if rr.returncode == 0:
+            out = lambda *a: subprocess.run([str(page), *a], capture_output=True, text=True).stdout
+            form = out("form")
+            names = re.findall(r'<option value="([^"]*)"', form)
+            check("setup page: a menu of the networks, strongest first, each once, then Other",
+                  names == ["Home Wi-Fi", "Cafe &lt;Free&gt; &amp; &quot;Fast&quot;", "Neighbour 5G", ""], str(names))
+            check("setup page: open networks marked", "(open)</option>" in form)
+            check("setup page: no typed name box unless Other is chosen", "<option value=\"\" selected" not in form)
+            other = out("form", "Hidden One")
+            check("setup page: a name not in the list comes back under Other",
+                  '<option value="" selected' in other and 'value="Hidden One"' in other)
+            again = out("form", "Neighbour 5G")
+            check("setup page: the name tried last is selected again", '<option value="Neighbour 5G" selected>' in again)
+            check("setup page: nothing found still offers Other", '<option value="" selected' in out("empty"))
+            check("setup page: waits for the scan", "Looking for Wi-Fi" in out("scanning") and "refresh" in out("scanning"))
 
         # ---- the renderer's own checks ------------------------------------------------------------------------------
         r = subprocess.run(["sh", str(tree / "sim/test_golden.sh")], capture_output=True, text=True, timeout=600)

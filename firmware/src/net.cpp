@@ -6,6 +6,8 @@
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <Portal.h>
+#include <vector>
 #include "mbedtls/md.h"
 #include "mbedtls/pk.h"
 #include "mbedtls/sha256.h"
@@ -125,47 +127,23 @@ static void newCode() {
 static WebServer *web = nullptr;
 static DNSServer *dns = nullptr;
 
-static String esc(const String &s) {
-  String o;
-  for (char c : s) {
-    if (c == '<') o += "&lt;"; else if (c == '>') o += "&gt;"; else if (c == '&') o += "&amp;"; else if (c == '"') o += "&quot;";
-    else o += c;
-  }
-  return o;
-}
-
-static const char PAGE_HEAD[] =
-    "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Pixelbricks setup</title>"
-    "<style>body{font:16px -apple-system,system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:20px;max-width:420px}"
-    "h1{font-size:20px;color:#ff9600}label{display:block;margin:14px 0 4px}input,select{width:100%;box-sizing:border-box;"
-    "font-size:17px;padding:10px;border-radius:8px;border:1px solid #444;background:#222;color:#eee}"
-    "button{margin-top:18px;width:100%;padding:12px;font-size:17px;border:0;border-radius:8px;background:#ff9600;color:#000}"
-    ".err{color:#ff6b6b}.dim{color:#999;font-size:14px}</style><h1>Pixelbricks setup</h1>";
+static void send(const std::string &html) { web->send(200, "text/html", html.c_str()); }
 
 static void pageForm(const char *err) {
-  String h = PAGE_HEAD;
-  if (err) h += String("<p class=err>") + err + "</p>";
-  h += "<form method=post action=/join><label>Your home Wi-Fi</label><input name=ssid list=nets autocomplete=off required "
-       "value=\"" + esc(joinSsid) + "\"><datalist id=nets>";
   const int n = WiFi.scanComplete();
-  for (int i = 0; i < n; i++)
-    if (WiFi.SSID(i).length()) h += "<option value=\"" + esc(WiFi.SSID(i)) + "\">";
-  h += "</datalist><label>Password</label><input name=pass type=password autocomplete=off>"
-       "<button>Join</button></form><p class=dim>2.4 GHz networks only. The panel shows how it went.</p>";
-  if (n > 0) {
-    h += "<p class=dim>Networks the panel can see: ";
-    for (int i = 0; i < n && i < 12; i++) h += (i ? ", " : "") + esc(WiFi.SSID(i));
-    h += "</p>";
+  if (n < 0) {                                  // still scanning (or the scan failed: start another)
+    if (n == WIFI_SCAN_FAILED) WiFi.scanNetworks(true);
+    return send(portal::scanning());
   }
-  web->send(200, "text/html", h);
+  std::vector<portal::Net> nets;
+  for (int i = 0; i < n; i++) nets.push_back({WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.encryptionType(i) == WIFI_AUTH_OPEN});
+  send(portal::form(nets.data(), (int)nets.size(), joinSsid.c_str(), err));
 }
 
 static void pageResult() {
-  String h = PAGE_HEAD;
-  if (join == Join::Joining) h = String("<meta http-equiv=refresh content=3>") + h + "<p>Joining " + esc(joinSsid) + "…</p>";
-  else if (join == Join::Joined) h += "<p>Connected to " + esc(joinSsid) + ". The panel now looks for the server. You can close this page.</p>";
-  else return pageForm(join == Join::Failed ? "Couldn't join that network. Check the name and password." : nullptr);
-  web->send(200, "text/html", h);
+  if (join == Join::Joining) return send(portal::joining(joinSsid.c_str()));
+  if (join == Join::Joined) return send(portal::joined(joinSsid.c_str()));
+  pageForm(join == Join::Failed ? "Couldn't join that network. Check the name and password." : nullptr);
 }
 
 static void portalStart() {
@@ -178,13 +156,20 @@ static void portalStart() {
   web = new WebServer(80);
   web->on("/join", HTTP_POST, [] {
     joinSsid = web->arg("ssid");
+    if (!joinSsid.length()) joinSsid = web->arg("other");   // "Other (hidden network)": the name typed in
     joinPass = web->arg("pass");
     joinSsid.trim();
-    if (!joinSsid.length() || joinSsid.length() > 32 || joinPass.length() > 63) return pageForm("That name or password is too long.");
+    if (!joinSsid.length()) return pageForm("Choose your network, or type its name.");
+    if (joinSsid.length() > 32 || joinPass.length() > 63) return pageForm("That name or password is too long.");
     join = Join::Joining;
     joinStartMs = millis();
     WiFi.begin(joinSsid.c_str(), joinPass.c_str());
     pageResult();
+  });
+  web->on("/scan", HTTP_GET, [] {              // "Look again": a fresh scan, then the form (it waits for the scan)
+    WiFi.scanNetworks(true);
+    web->sendHeader("Location", "/", true);
+    web->send(302, "text/plain", "");
   });
   web->on("/result", HTTP_GET, pageResult);
   web->on("/", HTTP_GET, pageResult);

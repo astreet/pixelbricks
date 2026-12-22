@@ -1,0 +1,42 @@
+# pixelbricks: notes for Claude Code
+
+A 128 x 64 LED panel (ESP32-S3) that draws scenes sent by a server on a Mac. Apps are Python files on the Mac.
+`README.md` has the overview, `docs/` the details.
+
+## Helping someone set up their panel
+
+They are often new to Terminal: say what each step does, and tell them exactly what to click.
+
+- **Install:** `~/pixelbricks/install.sh` (clone `https://github.com/astreet/pixelbricks` into `~/pixelbricks` first).
+  It needs Apple's command line tools: if `git` or the installer offers to install them, the person clicks
+  **Install** in the window that opens and waits; then run it again. Running it again is always safe.
+- **What it does:** creates `~/.config/pixelbricks/` (settings, an API token, a firmware signing key), builds the
+  panel simulator, starts the server as a login item (launchd `local.pixelbricks.server`, port 8099), and opens the
+  Setup page at `http://localhost:8099/#setup`.
+- **Never print or paste** the contents of `~/.config/pixelbricks/` (the API token and signing key are secrets).
+- **macOS may ask** whether Python can accept incoming network connections: the person should click **Allow**
+  (the panel and their phone connect to it).
+- **Is it running?** `curl -s localhost:8099/api/status` (the `device` part says whether the panel is connected).
+  Logs: `~/pixelbricks/logs/server.err.log`. Restart: `launchctl kickstart -k gui/$(id -u)/local.pixelbricks.server`.
+
+### What the panel's screen means
+
+| Panel shows | Meaning | Next |
+|---|---|---|
+| **Join Wi-Fi** + QR code | no Wi-Fi yet | join its network with the phone, pick the home Wi-Fi on the page that opens |
+| **Couldn't join** | wrong Wi-Fi password, or a 5 GHz-only network | try again from the phone |
+| **No Mac yet** + QR code | on Wi-Fi, no server found | install, and check the Mac is on the same Wi-Fi (not a guest network) |
+| **Pair this panel** + 6 digits | found the Mac | the person types the code on the Setup page |
+| **Paired** | done | set the Location on the Setup page |
+| **Can't find its Mac** | it was paired, the Mac is gone | is the server running? After 3 minutes it shows a code to pair with this Mac |
+
+`docs/SETUP.md` has every step in detail, including starting again from scratch.
+
+## Working on the code
+
+- Apps: `docs/WRITING_APPS.md` and `docs/PLUGINS.md`. Put the person's own apps in their own folder (an `"extra"`
+  root in `~/.config/pixelbricks/config.json`), not in this repo, so updates don't clash.
+- Screen layout rules: `docs/DESIGN.md`. Every node type: `docs/SCENE_PROTOCOL.md`.
+- Tests: `python3 tests/e2e.py --no-service` (a fresh install with a fake panel, in a temporary home folder).
+- Firmware: PlatformIO (`uv tool install --python 3.13 platformio`); `server/scripts/publish_firmware.sh` builds,
+  signs and sends it to the panel over Wi-Fi. Never flash over USB with the panel's 5 V supply connected.
