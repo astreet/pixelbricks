@@ -159,6 +159,7 @@ RESET_NAMES = {0: "unknown", 1: "power on", 2: "external pin", 3: "software rest
 device = {"last": 0.0, "ip": None, "reported": {}, "events": collections.deque(maxlen=60), "reboots": 0,
           "was_connected": False, "prev_up": None}
 counters = {"panel_polls": 0, "frames": 0, "streams": 0, "pushes": 0}
+stream_epoch = 0   # raised to close the panel's open streams (it was told to forget this Mac, and restarts)
 
 
 def log_event(text):
@@ -209,6 +210,14 @@ def record_telemetry(q, ip, report=True):
                 log_event(f"Panel booted ({rep['rst_name']})")
             device["prev_up"] = rep["up"]
         device["reported"] = rep
+
+
+def drop_panel():
+    """The panel was told to forget this Mac: it restarts, so stop counting it (and its still-open stream) as connected."""
+    global stream_epoch
+    with lock:
+        stream_epoch += 1
+        device.update(last=0, was_connected=False)
 
 
 def monitor():
@@ -309,8 +318,9 @@ class Handler(BaseHTTPRequestHandler):
                 counters["streams"] += 1
             log_event("Panel opened its live stream")
         last_ver, last_write = None, time.time()
+        epoch = stream_epoch
         try:
-            while True:
+            while viewer or epoch == stream_epoch:
                 body, key = panel_scene_pair()
                 now = time.time()
                 if key != last_ver:
@@ -416,6 +426,8 @@ class Handler(BaseHTTPRequestHandler):
                     answer["md5"] = target
                 if cmd:                       # from the Setup page: restart, or forget this Mac (and the Wi-Fi)
                     log_event(f"Sent '{cmd}' to panel {panel_id}")
+                    if cmd.startswith("forget"):
+                        drop_panel()
                     answer["cmd"] = cmd
                 if answer:
                     self._send(200, json.dumps(answer).encode())

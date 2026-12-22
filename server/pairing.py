@@ -20,6 +20,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import threading
 import time
 
@@ -75,6 +76,9 @@ def poll(panel, ip, name, fails):
     with _lock:
         p = _panels.setdefault(panel, {"code": None, "result": None, "sent_fails": None})
         now = time.time()
+        quiet = now - p.get("polled", now)
+        if quiet > WAITING_S:                   # seen once: a code typed meanwhile is refused ("not waiting to pair")
+            print(f"pairing: panel {panel} asked again after {quiet:.0f} s of silence", file=sys.stderr)
         p.update(ip=ip, name=(name or "")[:32], seen=now, polled=now, fails=fails)
         if p["result"] == "paired":             # it was paired with us, then with another Mac: asking again means it isn't now
             p.update(result=None, cmd=None)
@@ -108,6 +112,7 @@ def paired(panel, ip=None):
     with _lock:
         p = _panels.setdefault(panel, {"code": None, "sent_fails": None, "name": f"Pixelbricks-{panel[-4:].upper()}"})
         p.update(result="paired", seen=time.time(), ip=ip or p.get("ip"))
+        p.pop("polled", None)                   # if it asks to pair again, that isn't a gap in the asking
 
 
 def command(panel, cmd):
@@ -128,6 +133,8 @@ def take_command(panel):
         if not p:
             return None
         cmd, p["cmd"] = p.get("cmd"), None
+        if cmd and cmd.startswith("forget"):    # it restarts unpaired: not connected any more, whatever it just reported
+            p["result"] = None
         return cmd
 
 

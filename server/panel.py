@@ -11,7 +11,7 @@ OFF_APP = "off"
 
 def default_app():
     """What the panel shows when nothing else has been chosen (config "default_app")."""
-    return config.get("default_app") or "demo/widgets"
+    return config.get("default_app") or "weather"      # with no location yet it says to set it on the Setup tab
 
 
 def _state():

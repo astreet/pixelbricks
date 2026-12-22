@@ -207,6 +207,10 @@ def main():
         code, d, _ = srv.req("/api/apps")
         apps = d["apps"]
         check("apps: no load errors", not d["errors"], str(d["errors"]))
+        first = srv.req("/scene.json")[1]
+        words = " ".join(n.get("text", "") for n in first.get("nodes", []))
+        check("first screen: weather, asking for the location", srv.req("/api/status")[1]["panel"]["app"] == "weather"
+              and "location" in words.lower(), words[:200])
         check("apps: the public apps are there", {"weather", "planes", "flight", "demo/widgets", "off"} <= set(apps), str(apps))
         check("apps: the example app is not (examples load only when added to config)", "hello" not in apps)
         tabs = [t["id"] for t in srv.req("/api/tabs")[1]["tabs"]]
@@ -283,6 +287,12 @@ def main():
         code, d, _ = srv.req(tele)
         check("telemetry: a Setup command reaches the panel", code == 200 and d.get("cmd") == "restart", str(d))
         check("telemetry: ... once", srv.req(tele, raw=True)[0] == 204)
+        srv.req("/api/setup/command", "POST", {"panel": PANEL_ID, "cmd": "forget_server"}, auth=True)
+        code, d, _ = srv.req(tele)
+        connected = srv.req("/api/status")[1]["device"]["connected"]
+        listed = [p for p in srv.req("/api/setup", auth=True)[1]["panels"] if p["id"] == PANEL_ID and p["connected"]]
+        check("forget: told to forget, the panel is no longer shown as connected",
+              d.get("cmd") == "forget_server" and not connected and not listed, f"{d} connected={connected} {listed}")
 
         # ---- firmware updates -----------------------------------------------------------------------------------
         fw = tmp / "fake-firmware.bin"

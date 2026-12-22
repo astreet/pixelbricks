@@ -71,6 +71,7 @@ def _mini_chart(now, om, mo):
 def radar_scene(warns=None):
     frames = data.rendered_frames()
     if not frames:
+        config.home()                         # no location yet: say so (a notice), rather than "Loading" for ever
         try:
             data.frames()                     # reachable? then the renderer is just still working on the first frames
             msg = "Loading"
@@ -170,6 +171,7 @@ def _rain_marks(now, om, mo, x0, x1, base_y, px_per_mmh, max_h):
 
 
 def chart_scene():
+    config.home()                             # no location yet: the notice says to set it
     now = time.time()
     om = None
     try:
