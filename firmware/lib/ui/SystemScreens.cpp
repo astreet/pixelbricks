@@ -77,8 +77,7 @@ void systemScene(JsonDocument &doc, Screen s, const ScreenInfo &in) {
     case Screen::FindServer:    // the QR code (the setup steps) takes the left 62 px (systemOverlay)
       line(nodes, "t", 64, 3, 62, "No server", AMBER);
       line(nodes, "a", 64, 17, 62, "Run the server", WHITE, "tiny");
-      line(nodes, "b", 64, 25, 62, "on a Mac on", WHITE, "tiny");
-      line(nodes, "c", 64, 33, 62, "this Wi-Fi.", WHITE, "tiny");
+      line(nodes, "b", 64, 25, 62, "on this Wi-Fi.", WHITE, "tiny");
       line(nodes, "d", 64, 45, 62, "Scan for steps", DIM, "tiny");
       line(nodes, "ip", 64, 56, 62, in.ip, DIM, "tiny");
       break;
