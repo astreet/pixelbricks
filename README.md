@@ -15,7 +15,7 @@ Included apps:
 | App | What it shows | Needs |
 |---|---|---|
 | `weather` | rain radar around home, temperature, warnings; a 2-hour rain chart | nothing (in the US, warnings and temperatures from the National Weather Service) |
-| `planes` | a radar of the aircraft around home, and the nearest one's flight | nothing: free ADS-B feeds over the internet, no antenna |
+| `planes` (flight radar) | a card for the plane you could look up and see (route, type, height, where to look), else a radar of the aircraft around with the nearest major airport | nothing: free ADS-B feeds over the internet, no antenna |
 | `flight` | one flight followed from gate to gate, with a globe | a FlightAware AeroAPI key |
 | `demo/*` | every widget the panel can draw (hidden: add `"demo"` to `server/show.json` to list them) | |
 
