@@ -1,4 +1,4 @@
-"""The weather map's land, coastline and rivers around home: Natural Earth's 1:10m data (public domain), cut down to the
+"""The weather map's land, coastline, lakes and rivers around home: Natural Earth's 1:10m data (public domain), cut down to the
 map's 128 x 64 km window.
 
 Each file in server/data/map/ records the home it was made for, and the weather map only uses a file made for the
@@ -19,10 +19,13 @@ OUT = config.DATA / "map"
 SRC = config.DATA / "geo" / "src"
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/{}.geojson"
 SOURCES = {"land": "ne_10m_land", "coast": "ne_10m_coastline", "rivers": "ne_10m_rivers_lake_centerlines"}
+# Lakes are water like the sea (filled and outlined). The world file has the big ones only; the regional ones add the
+# rest where Natural Earth has them.
+LAKES = ("ne_10m_lakes", "ne_10m_lakes_north_america", "ne_10m_lakes_europe")
 HALF_W_KM, HALF_H_KM, MARGIN_KM = 64, 32, 20     # the map's window, and what is kept beyond it
 MATCH_KM = 1.0                                   # a file made for a home within this distance is still right
 RIVER_NEAR_KM = 15       # a river is drawn only if it passes this close to home: a far one is just a stray line on the panel
-RULES = 2                # bump when what goes into the files changes: the server then rebuilds them when it starts
+RULES = 3                # bump when what goes into the files changes: the server then rebuilds them when it starts
 
 
 def path(kind):
@@ -172,14 +175,28 @@ def build(log=print):
             for line in _lines(f):
                 if _bbox_hits(line, box):
                     dest += [[_ll(p) for p in part] for part in _clip_line(line, box)]
+    lakes = []
+    for name in LAKES:
+        for f in _source(name)["features"]:
+            g = f["geometry"]
+            if not g:
+                continue
+            for poly in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
+                if not _bbox_hits(poly[0], box):
+                    continue
+                rings = [_clip_ring(r, box) for r in poly]
+                if len(rings[0]) >= 3:          # rings after the first are islands
+                    lakes.append({"outer": [_ll(p) for p in rings[0]], "holes": [[_ll(p) for p in r] for r in rings[1:] if len(r) >= 3]})
+                    for ring in poly:           # the shore, drawn like the coast
+                        coast += [[_ll(p) for p in part] for part in _clip_line(ring, box)]
     OUT.mkdir(parents=True, exist_ok=True)
     src = "Natural Earth 1:10m {} (public domain), cut to the weather map around home"
-    for kind, body in (("land", {"polygons": polys}), ("coast", {"ways": coast}), ("rivers", {"ways": rivers})):
+    for kind, body in (("land", {"polygons": polys, "lakes": lakes}), ("coast", {"ways": coast}), ("rivers", {"ways": rivers})):
         f = OUT / f"{kind}.json"
         tmp = f.with_suffix(".tmp")
         tmp.write_text(json.dumps({"source": src.format(SOURCES[kind][7:]), "centre": [lat, lon], "rules": RULES, **body}, separators=(",", ":")))
         tmp.replace(f)
-    log(f"Weather map built: {len(polys)} land areas, {len(coast)} coast lines, {len(rivers)} rivers")
+    log(f"Weather map built: {len(polys)} land areas, {len(lakes)} lakes, {len(coast)} coast lines, {len(rivers)} rivers")
 
 
 if __name__ == "__main__":

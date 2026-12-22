@@ -146,7 +146,8 @@ def _sea_mask():
     key = (land_file.stat().st_mtime, lat0, lon0)
     if _sea["key"] != key:
         from PIL import ImageDraw
-        polys = json.loads(land_file.read_text())["polygons"]
+        d = json.loads(land_file.read_text())
+        polys = d["polygons"]
         kx, ky = 111.19 * math.cos(math.radians(lat0)), 111.19
         S = 4
         m = Image.new("L", (W * S, H * S), 0)
@@ -156,6 +157,10 @@ def _sea_mask():
             dr.polygon(pix(poly["outer"]), fill=255)
             for hole in poly["holes"]:
                 dr.polygon(pix(hole), fill=0)
+        for lake in d.get("lakes", []):             # water again, its islands land again
+            dr.polygon(pix(lake["outer"]), fill=0)
+            for island in lake["holes"]:
+                dr.polygon(pix(island), fill=255)
         land = m.resize((W, H), Image.BOX)
         _sea.update(mask=land.point(lambda v: 255 if v < 128 else 0), key=key)
     return _sea["mask"]

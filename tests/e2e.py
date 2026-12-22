@@ -283,6 +283,9 @@ def main():
             check("location change: the radar is redrawn for the new place, all at once",
                   len(before) >= 12 and len(sets) == 1 and len(sets[0]) >= 12 and not sets[0] & before,
                   f"{len(before)} frames before; after the move, sets of {[len(x) for x in sets]}")
+            land = json.loads((tree / "server/data/map/land.json").read_text())
+            check("map: Fremont has Lake Washington beside it", land.get("lakes") and land.get("centre", [0])[0] == 47.651,
+                  f"{len(land.get('lakes', []))} lakes, centre {land.get('centre')}")
             srv.req("/api/setup", "POST", {"home": {k: place[k] for k in ("lat", "lon", "name", "country")},
                                            "timezone": place["timezone"]}, auth=True)     # back, for what follows
         check("setup: changing needs the token", srv.req("/api/setup", "POST", {"units": None})[0] == 401)
