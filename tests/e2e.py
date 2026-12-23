@@ -467,6 +467,9 @@ def main():
         r = subprocess.run([str(tree / ".venv/bin/python3") if (tree / ".venv").is_dir() else "/usr/bin/python3",
                             str(tree / "tests/radar_screens.py")], env=env, capture_output=True, text=True, timeout=60)
         check("flight radar: the card, the window and the map draw", r.returncode == 0, (r.stdout + r.stderr)[-400:])
+        r = subprocess.run([str(tree / ".venv/bin/python3") if (tree / ".venv").is_dir() else "/usr/bin/python3",
+                            str(tree / "tests/flight_screens.py")], env=env, capture_output=True, text=True, timeout=60)
+        check("flight tracker: the details, the globes and the overhead card draw", r.returncode == 0, (r.stdout + r.stderr)[-400:])
         mine_src = tmp / "my-source" / "lib"
         mine_src.mkdir(parents=True)
         (mine_src / "weather_test.py").write_text(

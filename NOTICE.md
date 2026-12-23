@@ -26,6 +26,7 @@ None of this data is in the repository: the server fetches it while the apps run
 |---|---|---|
 | Natural Earth 1:10m (rivers) | the weather map's river lines, cut for your location by setup | public domain |
 | Natural Earth 1:10m airports | the major airport marked on the flight radar | public domain |
+| Natural Earth 1:50m countries and seas | where the followed flight is ("Over the North Atlantic"), fetched when first needed | public domain |
 | OpenStreetMap, via OpenFreeMap's OpenMapTiles vector tiles | the weather map's sea and lakes, fetched for your location | ODbL: © OpenStreetMap contributors; tiles © OpenMapTiles, served free by OpenFreeMap |
 | RainViewer | rain radar | free with attribution: "Radar data: RainViewer" |
 | Open-Meteo | rain forecast, place search | CC BY 4.0: "Weather data by Open-Meteo.com" |
