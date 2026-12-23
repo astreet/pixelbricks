@@ -29,9 +29,24 @@ STEP_S = 0.5      # seconds each past frame is shown
 HOLD_S = 2.5      # the newest frame (now) is held longer before the loop restarts
 
 
+def _wrap(text, width):
+    """text in rows of whole words, each no wider than width px (a single longer word gets a row of its own). "TO" and
+    "FROM" stay with the time after them."""
+    words = text.split()
+    if len(words) > 2 and words[-2] in ("TO", "FROM"):
+        words[-2:] = [" ".join(words[-2:])]
+    rows = []
+    for word in words:
+        if rows and sb.text_width("tiny", f"{rows[-1]} {word}") <= width:
+            rows[-1] += f" {word}"
+        else:
+            rows.append(word)
+    return rows
+
+
 def _warning_lines(warns):
     """One line per weather type of each warning, most severe first, e.g. 'AMBER: WIND TO 00:35' or 'RED: RAIN FROM 21:35'
-    (a local source), or the event's own name, 'WINTER STORM WARNING TO 6:00PM' (NWS). A line too long for the panel scrolls.
+    (a local source), or the event's own name, 'WINTER STORM WARNING TO 6:00PM' (NWS). A line too long for the room beside the clock wraps onto the next.
     More than MAX_LINES lines ends with a real count of the rest."""
     clock = _frame_clock
     lines = []
@@ -48,19 +63,64 @@ def _warning_lines(warns):
     return lines
 
 
-MINI_X0, MINI_X1, MINI_BASE = 69, 125, data.H - 4          # 56 px = 2 h (7 px per quarter hour); baseline level with the scale bar
+MINI_X0, MINI_X1, MINI_BASE = 77, 125, data.H - 4          # 48 px = 2 h (6 px per quarter hour); baseline level with the scale bar
 MINI_PX_PER_MMH, MINI_MAX_H = 1, 4                         # 1 px per mm/h, cut off at 4 mm/h
-MINI_BOX_X, MINI_BOX_Y = 66, 54                            # black box: 3 px left of the plot, 2 px above the tallest bar, to the corner
+MINI_BOX_X, MINI_BOX_Y = 62, 51                            # tinted box to the corner: the symbol (2 px in from its edges) and the plot
+
+
+# The symbol beside the chart: what the weather is doing now, 11 x 9 dots. Each letter is a colour.
+ICON_COLOURS = {"b": "#3ca0ff", "w": "#e6e6e6", "g": "#8c96a0", "y": "#ffd000", "m": "#c8d2ff"}
+ICONS = {
+    "sun":    (".....y.....", ".y.......y.", "....yyy....", "...yyyyy...", "y..yyyyy..y", "...yyyyy...", "....yyy....", ".y.......y.", ".....y....."),
+    "moon":   (".....mmm...", "...mmm.....", "..mmm......", "..mmm......", "..mmm......", "..mmmm.....", "...mmmm..m.", "....mmmmm..", "..........."),
+    "partly": ("...y.......", ".y...y.....", "...yy......", "y.yyy.ggg..", "..yy.ggggg.", "....ggggggg", "...gggggggg", "....gggggg.", "..........."),
+    "cloud":  ("...........", ".....ggg...", "....ggggg..", "..gggggggg.", ".gggggggggg", "ggggggggggg", ".ggggggggg.", "...........", "..........."),
+    "fog":    ("...........", ".ggggggg...", "...........", "...gggggggg", "...........", "ggggggg....", "...........", "..ggggggg..", "..........."),
+    "rain":   (".........b.", ".b.......b.", ".b......bbb", "bbb..b..bbb", "bbb..b...b.", ".b..bbb....", "....bbb....", ".....b.....", "..........."),
+    "snow":   (".........w.", ".w......www", "www......w.", ".w.........", "...........", ".....w.....", "....www....", ".....w.....", "..........."),
+    "storm":  ("....ggg....", "..ggggggg..", ".ggggggggg.", "ggggggggggg", ".....yy....", "....yy.....", "...yyyy....", ".....yy....", "....y......"),
+}
+
+
+def _icon_name(code, day):
+    """ICONS name for a WMO weather code."""
+    if code in (0, 1):
+        return "sun" if day else "moon"
+    if code == 2:
+        return "partly" if day else "cloud"
+    if code in (45, 48):
+        return "fog"
+    if 71 <= code <= 77 or code in (85, 86):
+        return "snow"
+    if code >= 95:
+        return "storm"
+    if code >= 51:
+        return "rain"
+    return "cloud"
+
+
+def _icon(x0, y0, name):
+    return [{"id": f"icon.{name}.{i}.{j}", "type": "rect", "x": x0 + i, "y": y0 + j, "w": 1, "h": 1, "fill": ICON_COLOURS[on]}
+            for j, row in enumerate(ICONS[name]) for i, on in enumerate(row) if on != "."]
+
+
+AXIS_COLOUR = "#a8a8a8"             # the small chart's baseline and ticks
 
 
 def _mini_chart(now, om, mo):
-    """The short two-hour rain chart for the radar screen: no text, just bars (Open-Meteo) and dashes (a local forecast's) on a dimmed patch of the map,
+    """The short two-hour rain chart for the radar screen, beside a symbol for the weather now: bars (Open-Meteo) and dashes (a local forecast's) on a dimmed patch of the map,
     with ticks at now, +1 h and +2 h under the baseline."""
     box_w, box_h = data.W - MINI_BOX_X, data.H - MINI_BOX_Y
     out = [{"id": "mc.box", "type": "dim", "x": MINI_BOX_X, "y": MINI_BOX_Y, "w": box_w, "h": box_h, "amount": DIM_AMOUNT},
-           {"id": "mc.base", "type": "rect", "x": MINI_X0, "y": MINI_BASE, "w": MINI_X1 - MINI_X0, "h": 1, "fill": DIM}]
+           {"id": "mc.base", "type": "rect", "x": MINI_X0, "y": MINI_BASE, "w": MINI_X1 - MINI_X0, "h": 1, "fill": AXIS_COLOUR}]
     for i, x in enumerate((MINI_X0, (MINI_X0 + MINI_X1) // 2, MINI_X1 - 1)):
-        out.append({"id": f"mc.tk{i}", "type": "rect", "x": x, "y": MINI_BASE + 1, "w": 1, "h": 1, "fill": DIM})
+        out.append({"id": f"mc.tk{i}", "type": "rect", "x": x, "y": MINI_BASE + 1, "w": 1, "h": 1, "fill": AXIS_COLOUR})
+    try:
+        conditions = data.current_conditions()
+    except Exception:
+        conditions = None
+    if conditions:                                 # left of the chart: the weather now
+        out += _icon(MINI_BOX_X + 2, MINI_BOX_Y + 2, _icon_name(*conditions))
     for n in _rain_marks(now, om, mo, MINI_X0, MINI_X1, MINI_BASE, MINI_PX_PER_MMH, MINI_MAX_H):
         n["id"] = "mc." + n["id"]
         out.append(n)
@@ -83,7 +143,7 @@ def radar_scene(warns=None):
     miles = config.units()["distance"] == "mi"
     bar = round((5 * 1.609344 if miles else 10) / data.KM_PER_PX)     # a 5 mi or 10 km scale bar
     bar_label = "5mi" if miles else "10km"
-    # The loop plays on the panel: every frame's map, clock and temperature is in the scene, each visible only during its own
+    # The loop plays on the panel: every frame's map is in the scene, each visible only during its own
     # slice of the loop (oldest to newest, STEP_S each, the newest held for HOLD_S, then repeat).
     loop_ms = round(((len(frames) - 1) * STEP_S + HOLD_S) * 1000)
     window = lambda i: [round(i * STEP_S * 1000), loop_ms if i == len(frames) - 1 else round((i + 1) * STEP_S * 1000)]
@@ -94,18 +154,21 @@ def radar_scene(warns=None):
         {"id": "scale", "type": "rect", "x": 2, "y": data.H - 4, "w": bar, "h": 1, "fill": DIM},
         {"id": "scale.l", "type": "text", "x": 2 + bar + 2, "y": data.H - 7, "font": "tiny", "text": bar_label, "color": DIM},
     ]
+    hdr_at = len(nodes)                      # the clock column's dark tint goes here, once its width is known
     hdr_right = 0                            # right edge of the clock and temperature at their widest, for the warnings to avoid
-    for i, (t, _, _) in enumerate(frames):
-        hdr_right = max(hdr_right, 2 + sb.text_width("tiny", _frame_clock(t)))
-        nodes.append({"id": f"time{i}", "type": "text", "x": 2, "y": 2, "font": "tiny", "text": _frame_clock(t), "color": DIM, "show_ms": window(i)})
-        temp = data.temp_at(t)               # measured temperature at the time of that frame, so it changes as the loop plays
-        if temp is not None:
-            clock_w = sb.text_width("tiny", _frame_clock(t))
-            tx, txt = 2 + clock_w + 4, config.temperature(temp)
-            nodes.append({"id": f"temp{i}", "type": "text", "x": tx, "y": 2, "font": "tiny", "text": txt, "color": DIM, "show_ms": window(i)})
-            dx = tx + sb.text_width("tiny", txt)     # the font has no degree sign: a 2 x 2 square, level with the top of the digits
-            hdr_right = max(hdr_right, dx + 2)
-            nodes.append({"id": f"temp.d{i}", "type": "rect", "x": dx, "y": 2, "w": 2, "h": 2, "fill": DIM, "show_ms": window(i)})
+    # The clock and temperature are now's, not those of the radar picture showing: they stay put while the loop plays.
+    now_text = _frame_clock(time.time())
+    hdr_right = 2 + sb.text_width("tiny", now_text)
+    nodes.append({"id": "time", "type": "text", "x": 2, "y": 2, "font": "tiny", "text": now_text, "color": WHITE})
+    temp = data.temp_at(time.time())     # the latest measured temperature
+    if temp is not None:
+        txt = config.temperature(temp)
+        nodes.append({"id": "temp", "type": "text", "x": 2, "y": 2 + LINE_PITCH, "font": "tiny", "text": txt, "color": WHITE})
+        dx = 2 + sb.text_width("tiny", txt)      # the font has no degree sign: a 2 x 2 square, level with the top of the digits
+        hdr_right = max(hdr_right, dx + 2)
+        nodes.append({"id": "temp.d", "type": "rect", "x": dx, "y": 2 + LINE_PITCH, "w": 2, "h": 2, "fill": WHITE})
+    hdr_h = 2 + 5 + 2 + (LINE_PITCH if any(n["id"].startswith("temp") for n in nodes) else 0)
+    nodes.insert(hdr_at, {"id": "hdr.bg", "type": "dim", "x": 0, "y": 0, "w": hdr_right + 1, "h": hdr_h, "amount": DIM_AMOUNT})
     try:
         om = data.forecast_series()
     except Exception:
@@ -121,22 +184,17 @@ def radar_scene(warns=None):
             left = 2 + bar + 2 + sb.text_width("tiny", bar_label) + 4
             nodes.append({"id": "prob", "type": "text", "x": left, "y": data.H - 7, "w": MINI_BOX_X + 1 - left, "font": "tiny",
                           "align": "right", "text": f"Rain {max(probs)}%", "color": DIM})
-    # Warnings that cover home go in the top right corner, one line each: coloured text on a dark tint over the map
-    # (the radar clock and temperature are hidden only if a warning would run into them).
+    # Warnings that cover home go in the top right corner, beside the clock and temperature: coloured text on a dark tint
+    # over the map, wrapped onto as many rows as it takes.
     warns = _warnings() if warns is None else warns     # (the simulated-warning apps pass their own)
     if warns:
-        lines = _warning_lines(warns)
-        widest = min(data.W - 3, max(sb.text_width("tiny", t) for t, _ in lines))
-        box_w, box_h = widest + 3, PAD + LINE_PITCH * len(lines) - 2 + PAD     # 2 px padding each side of the ink, flush with the corner
-        if hdr_right + 2 > data.W - box_w:       # no room for both: the warnings win, the clock and temperature are left out
-            nodes = [n for n in nodes if not n["id"].startswith(("time", "temp"))]
+        room = data.W - hdr_right - 2 - 3                # clear of the clock column, and the box's own padding
+        rows = [(row, level) for text, level in _warning_lines(warns) for row in _wrap(text, room)]
+        box_w, box_h = max(sb.text_width("tiny", t) for t, _ in rows) + 3, PAD + LINE_PITCH * len(rows) - 2 + PAD
         nodes.append({"id": "warn", "type": "dim", "x": data.W - box_w, "y": 0, "w": box_w, "h": box_h, "amount": DIM_AMOUNT})
-        for i, (text, level) in enumerate(lines):
-            n = {"id": f"warn.{i}", "type": "text", "x": data.W - box_w, "y": PAD + i * LINE_PITCH, "w": RIGHT - (data.W - box_w),
-                 "font": "tiny", "align": "right", "text": text, "color": WARN_COLOUR[level]}
-            if sb.text_width("tiny", text) > widest:    # longer than the panel: scroll it
-                n.update(x=1, w=data.W - 2, align="left", overflow="scroll", mode="bounce", speed_px_s=12, pause_ms=1500)
-            nodes.append(n)
+        for i, (text, level) in enumerate(rows):
+            nodes.append({"id": f"warn.{i}", "type": "text", "x": data.W - box_w, "y": PAD + i * LINE_PITCH,
+                          "w": RIGHT - (data.W - box_w), "font": "tiny", "align": "right", "text": text, "color": WARN_COLOUR[level]})
     return {"v": 1, "bg": "#000000", "loop_ms": loop_ms, "built_ms": int(time.time() * 1000), "nodes": nodes}
 
 

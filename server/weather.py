@@ -393,7 +393,7 @@ def rendered_frames():
 
 
 FORECAST_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&minutely_15=precipitation"
-                "&forecast_minutely_15=20&timezone={tz}")
+                "&forecast_minutely_15=20&timezone={tz}&models=ecmwf_ifs025&current=weather_code,is_day")
 RAIN_MM_PER_15 = 0.1     # a quarter hour counts as rainy from this much rain (mm); Open-Meteo reports in steps of 0.1
 FORECAST_H = 4
 _forecast = {"at": 0.0, "slots": None}
@@ -408,20 +408,29 @@ def _only_for(cache, place, **empty):
 
 def forecast_slots():
     """[(start time 'HH:MM', mm in that quarter hour)] for the next four hours from Open-Meteo (free, no key), cached 10 minutes."""
-    _only_for(_forecast, (config.home(), config.timezone().key), slots=None, iso=None)
+    _only_for(_forecast, (config.home(), config.timezone().key), slots=None, iso=None, code=None, day=None)
     with _lock:
         if _forecast["slots"] is not None and time.time() - _forecast["at"] < 600:
             return _forecast["slots"]
     lat, lon = config.home()
-    d = json.loads(_get(FORECAST_URL.format(lat=lat, lon=lon, tz=urllib.parse.quote(config.timezone().key, safe=""))))["minutely_15"]
+    answer = json.loads(_get(FORECAST_URL.format(lat=lat, lon=lon, tz=urllib.parse.quote(config.timezone().key, safe=""))))
+    d, current = answer["minutely_15"], answer.get("current") or {}
     # in the location's time zone, like the times asked for (the Mac's own zone may differ); includes the quarter hour we are in
     from datetime import datetime
     now = datetime.fromtimestamp(time.time() - 15 * 60, config.timezone()).strftime("%Y-%m-%dT%H:%M")
     kept = [(t, mm) for t, mm in zip(d["time"], d["precipitation"]) if t >= now and mm is not None][:FORECAST_H * 4]
     slots = [(t[11:16], mm) for t, mm in kept]
     with _lock:
-        _forecast.update(at=time.time(), slots=slots, iso=kept)
+        _forecast.update(at=time.time(), slots=slots, iso=kept, code=current.get("weather_code"), day=current.get("is_day"))
     return slots
+
+
+def current_conditions():
+    """(WMO weather code, True by day) for home now, from the same Open-Meteo answer as the forecast; None without one."""
+    forecast_slots()
+    with _lock:
+        code, day = _forecast.get("code"), _forecast.get("day")
+    return None if code is None else (code, bool(day))
 
 
 def forecast_series():
