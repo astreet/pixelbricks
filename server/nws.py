@@ -176,6 +176,18 @@ def observed_temps():
         return list(_state["obs"]) if _state["obs"] and _current() else None
 
 
+def temps_pending():
+    """True while the first answer about temperatures for this home is still to come: not yet known whether it is in the
+    US, or it is and no station has been read. False once one has, outside the US, or after a failure."""
+    _kick()
+    with _lock:
+        if _state["error"]:
+            return False
+        if not _current() or _state["us"] is None:
+            return True
+        return bool(_state["us"]) and _state["obs"] is None
+
+
 def status():
     with _lock:
         return {"us": _state["us"], "station": _state["station"], "error": _state["error"],

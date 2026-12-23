@@ -125,7 +125,7 @@ const appSettings = (() => {
     panel().innerHTML = d.sections.map((s, i) => `<section class="card" data-i="${i}"><h2>${esc(s.title)}</h2><p class="dim small">${esc(s.note)}</p>
       ${s.fields.length ? `<form class="fields">${s.fields.map(field).join("")}<button class="btn" type="submit">Save</button></form>` : ""}
       ${s.keys.map((k) => `<form class="key" data-name="${esc(k.name)}"><span>${esc(k.label)} <span class="${k.set ? "good" : "dim"} small">${k.set ? "set" : "not set"}</span></span>
-        <span class="row"><input type="password" autocomplete="off" placeholder="${k.set ? "Replace key" : "Paste key"}"><button class="btn ghost" type="submit">Save</button>${k.set ? '<button class="btn ghost" type="button" data-clear>Remove</button>' : ""}</span></form>`).join("")}
+        <span class="row"><input type="password" autocomplete="off" placeholder="${k.set ? "Replace key" : "Paste key"}"><button class="btn ghost" type="submit">Save</button>${k.set ? '<button class="btn ghost" type="button" data-clear>Remove</button>' : ""}</span>${k.name === "aeroapi_key" ? '<a class="small" href="https://www.flightaware.com/commercial/aeroapi/#pricing-cards" target="_blank" rel="noopener">Get a FlightAware key</a>' : ""}</form>`).join("")}
       <p class="dim small note"></p></section>`).join("");
     panel().querySelectorAll("section").forEach((sec) => {
       const note = sec.querySelector(".note"), i = +sec.dataset.i;

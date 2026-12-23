@@ -22,7 +22,7 @@ import mapdata  # noqa: E402
 import radar_routes  # noqa: E402
 import scene as sb  # noqa: E402
 from planecard import (AMBER, DIM, DOT, FAINT, NM_KM, POINTS, RIGHT, W, WHITE, WINDOW_KM, _rect, _text, _units,  # noqa: E402
-                       card_scene, elevation, in_view, window)
+                       card_scene, elevation, in_view, radius_km, window)
 
 CX, CY, R = 96, 32, 30                 # the radar map: centre and radius
 STICK_DEG = 8                          # the plane on the card is kept until another is this much higher
@@ -31,15 +31,19 @@ AIRPORT_MAX_KM = 40                    # a major airport this close is brought o
 SETTINGS = {"planes": [{
     "title": "What you can see",
     "note": "Say which way your window looks and the card shows planes you can see from it, flying across that view. "
-            "Leave both directions unset to get a card only for planes passing overhead.",
+            "Leave both directions unset to get a card only for planes passing overhead. The radius is how far the radar "
+            "looks, in miles (km if you use metric); leave it on auto to let the radar choose. A plane within the focus radius always gets a card; on auto, "
+            "that is one high overhead.",
     "section": "planes",
-    "fields": [{"name": "from", "label": "Left edge of the view (direction)", "type": "choice", "choices": list(POINTS)},
+    "fields": [{"name": "radius", "label": "Radius", "type": "number", "min": 1, "max": 100, "default": "auto"},
+               {"name": "focus", "label": "Focus radius", "type": "number", "min": 1, "max": 100, "default": "auto"},
+               {"name": "from", "label": "Left edge of the view (direction)", "type": "choice", "choices": list(POINTS)},
                {"name": "to", "label": "Right edge of the view (direction)", "type": "choice", "choices": list(POINTS)},
                {"name": "min_up", "label": "Lowest you can see (degrees up)", "type": "number", "min": 0, "max": 80, "default": 5},
                {"name": "max_up", "label": "Highest you can see (degrees up)", "type": "number", "min": 10, "max": 90, "default": 60}],
 }, {
     "title": "Routes need a FlightAware key",
-    "note": "Where a plane is flying from and to comes from FlightAware AeroAPI (flightaware.com/aeroapi/portal; the same key "
+    "note": "Where a plane is flying from and to comes from FlightAware AeroAPI (the same key "
             "as the flight tracker's). Without a key the card shows everything but the route. Each plane looked up costs about "
             "half a cent; calls stop at $5 a month.",
     "section": "planes",
@@ -102,7 +106,7 @@ def radar_scene(planes, airport, range_km, view=None):
     edge = lambda brg, r: (round(CX + r * math.sin(math.radians(brg))), round(CY - r * math.cos(math.radians(brg))))
     if view:                                           # what you can see: two edges and an arc, as far as planes are picked
         start, width = view[0], view[1]
-        reach = min(R, WINDOW_KM * scale)
+        reach = min(R, (radius_km() or WINDOW_KM) * scale)
         arc = [edge(start + width * k / 8, reach) for k in range(9)]
         sides = [] if width >= 360 else [((CX, CY), edge(start, R)), ((CX, CY), edge(start + width, R))]
         for i, (a, b) in enumerate(sides + list(zip(arc, arc[1:]))):
@@ -113,7 +117,8 @@ def radar_scene(planes, airport, range_km, view=None):
         x, y = at(brg, km)
         nodes.append(_rect("airport", round(x) - 1, round(y) - 1, 2, 2, WHITE))
         width = sb.text_width("tiny", code)
-        nodes.append(_text("airport.code", max(64, min(RIGHT - width, round(x) - width // 2)), min(58, round(y) + 2), code, DIM, font="tiny"))
+        beside = round(x) + 3 if round(x) + 3 + width <= RIGHT else round(x) - 3 - width      # right of the dot, else left
+        nodes.append(_text("airport.code", beside, max(2, min(57, round(y) - 3)), code, DIM, font="tiny"))
     for i, p in enumerate(planes):
         km = p["dst"] * NM_KM
         if km > range_km or p["ground"]:
@@ -137,14 +142,22 @@ def radar():
     range_km = max(_units()[0], airport[1] * 1.15) if airport else _units()[0]
     if view:
         range_km = max(range_km, WINDOW_KM)
+    radius = radius_km()
+    if radius:                                         # a set radius is the map's range, and nothing beyond it counts
+        range_km = radius
+        airport = airport if airport and airport[1] <= radius else None
     try:
         planes = adsb.around(lat, lon, math.ceil(range_km / NM_KM) + 1)
     except adsb.Unavailable as e:
         return sb.message_scene("FLIGHT RADAR", f"No flight data right now ({e})")
+    if radius:
+        planes = [p for p in planes if p["dst"] * NM_KM <= radius]
     best = pick(planes, view)
     if best:
         route, note = radar_routes.lookup(best["callsign"])
-        return card_scene(best, route, planes, view, note)
+        # a plane there for being close may be outside the window: then the card's strip shows the whole horizon
+        inside = view and (best["brg"] - view[0]) % 360 <= view[1] and view[2] <= elevation(best) <= view[3]
+        return card_scene(best, route, planes, view if inside else None, note)
     return radar_scene(planes, airport, range_km, view)
 
 

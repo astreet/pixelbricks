@@ -129,7 +129,8 @@ def _mini_chart(now, om, mo):
 
 def radar_scene(warns=None):
     frames = data.rendered_frames()
-    if not frames:
+    waiting = bool(frames) and data.temp_pending()     # one "Loading" until the temperature is in too, not a screen without it
+    if not frames or waiting:
         config.home()                         # no location yet: say so (a notice), rather than "Loading" for ever
         try:
             data.frames()                     # reachable? then the renderer is just still working on the first frames

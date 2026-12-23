@@ -315,8 +315,8 @@ APPS = {"flight": flight_scene}
 TITLES = {"flight": "flight tracker"}
 SETTINGS = {"flight": [{
     "title": "FlightAware",
-    "note": "The tracker follows one flight (schedule, route, arrival time). The key is from FlightAware AeroAPI "
-            "(flightaware.com/aeroapi/portal): the Personal tier has no monthly fee and includes a few dollars of calls a "
+    "note": "The tracker follows one flight (schedule, route, arrival time). The key is from FlightAware AeroAPI: "
+            "the Personal tier has no monthly fee and includes a few dollars of calls a "
             "month (signing up may ask for a card). Calls stop at $5 a month. It stays on this computer.",
     "keys": {"aeroapi_key": "AeroAPI key"},
 }]}

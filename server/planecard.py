@@ -4,11 +4,13 @@ your window (set in the radar's settings), and so does the flight tracker when t
 import math
 
 import airline_logos
+import radar_routes
 import config
 import planeart
 import scene as sb
 
 AMBER, WHITE, DIM, LOOK = "#ff9600", "#e6e6e6", "#6e4100", "#ffdc00"
+RED = "#ff2828"
 DOT, FAINT = "#ffb44a", "#8a5200"
 W, RIGHT = 128, 127                    # RIGHT: a right-aligned box ends here, its ink 2 px from the edge
 STRIP_TOP, STRIP_BOTTOM = 53, 63       # rows of the card's strip of sky
@@ -35,19 +37,34 @@ def _units():
     return (16.1, 1.609344, "mi") if config.units()["distance"] == "mi" else (15.0, 1.0, "km")
 
 
+def radius_km(name="radius"):
+    """A radius set for the flight radar ("radius": how far it looks; "focus": close enough for a card), in km (typed in
+    miles or km, whichever is in use), or None."""
+    try:
+        v = float(config.section("planes").get(name) or 0)
+    except (TypeError, ValueError):
+        return None
+    return v * _units()[1] if v > 0 else None
+
+
 def elevation(p):
     """Degrees above the horizon, about (heights are above sea level)."""
     return math.degrees(math.atan2((p.get("alt") or 0) * FT_M, max(p["dst"], 0.01) * NM_KM * 1000))
 
 
 def in_view(p, view):
-    """Whether aircraft p would get a card: inside the window if one is set, else overhead."""
-    if p["ground"] or p.get("alt") is None:
+    """Whether aircraft p would get a card: within the focus radius if one is set, or inside the window if one is set;
+    with neither, overhead."""
+    radius = radius_km()
+    if p["ground"] or p.get("alt") is None or (radius and p["dst"] * NM_KM > radius):
         return False
+    focus = radius_km("focus")
+    if focus and p["dst"] * NM_KM <= focus:
+        return True
     if view is None:
-        return elevation(p) >= OVERHEAD_DEG
+        return not focus and elevation(p) >= OVERHEAD_DEG
     start, width, low, high = view
-    return (p["brg"] - start) % 360 <= width and low <= elevation(p) <= high and p["dst"] * NM_KM <= WINDOW_KM
+    return (p["brg"] - start) % 360 <= width and low <= elevation(p) <= high and p["dst"] * NM_KM <= (radius or WINDOW_KM)
 
 
 def _compass(brg):
@@ -149,6 +166,8 @@ def card_scene(p, route, others, view=None, note=""):
     dist_y, dist_colour = (26, DIM) if known else (35, DIM)
     if known:
         nodes.append(_text("detail", x0, 26, detail, DIM, w=RIGHT - 38 - x0))
+    elif detail == radar_routes.NO_KEY:                # too long for the row: one red line that scrolls
+        nodes.append(_text("detail", x0, 26, detail, RED, w=room))
     elif detail:
         small = sb.text_width("small", detail) <= room
         nodes.append(_text("detail", x0, 26 if small else 27, detail, DIM, w=room, font="small" if small else "tiny"))
@@ -162,6 +181,10 @@ def card_scene(p, route, others, view=None, note=""):
     up = elevation(p)
     look = f"Overhead, {p['dst'] * NM_KM / per_unit:.1f}{unit}" if up >= 70 else f"Look {_compass(p['brg'])}, {round(up)} deg up"
     nodes.append(_text("look", 2, 44, look, LOOK, w=124))
+    if not known:                                      # no route row to fill: space the five rows out evenly
+        rows = {"callsign": 3, "airline": 3, "headline": 13, "detail": 23, "stats": 34, "dist": 34}
+        for n in nodes:
+            n["y"] = rows.get(n["id"], n["y"])
     if up < 70 or view:
         nodes += _sky_strip(p, others, view)
     return {"v": 1, "bg": "#000000", "nodes": nodes}

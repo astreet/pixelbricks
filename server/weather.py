@@ -504,6 +504,23 @@ def _readings():
     return nws.observed_temps()
 
 
+TEMP_WAIT_S = 20            # the longest the radar screen is held back for the first temperature
+_temp_wait = {"home": None, "since": 0.0}
+
+
+def temp_pending():
+    """Whether the first temperature for this home is still on its way (and has not kept us waiting too long)."""
+    if _first("temps") is not None:
+        return False
+    import nws
+    if not nws.temps_pending():
+        return False
+    home = config.home()
+    if _temp_wait["home"] != home:
+        _temp_wait.update(home=home, since=time.time())
+    return time.time() - _temp_wait["since"] < TEMP_WAIT_S
+
+
 def temp_at(t):
     """The temperature (C) of the latest reading at or before time t, if it is no more than 90 minutes older than t, else None."""
     rows = _readings()
