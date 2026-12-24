@@ -140,13 +140,13 @@ _sea = {}                  # (water file time, home, view) -> mask
 
 
 MIN_WATER_PX = 8          # a patch of water smaller than this many pixels is only a speck on the panel
-RIVER_LAKE_PX = 30        # a separate water body smaller than this on a drawn river is left out
+RIVER_LAKE_PX = 30        # a separate water body smaller than this by a drawn river is left out
 
 
 def _without_specks(mask, rivers):
-    """The water mask without the small separate bodies (OpenStreetMap has every pond), or somewhat larger ones on a
+    """The water mask without the small separate bodies (OpenStreetMap has every pond), or somewhat larger ones by a
     drawn river (rivers: a mask of its line): a reservoir beside it would look like a lake on top of the river."""
-    near = rivers.filter(ImageFilter.MaxFilter(3)).load()
+    near = rivers.filter(ImageFilter.MaxFilter(5)).load()     # within 2 pixels of the line
     px, seen = mask.load(), set()
     for start in ((i, j) for j in range(H) for i in range(W)):
         if not px[start] or start in seen:
@@ -286,7 +286,7 @@ def lwi(img):
 
 FRAMES = 13              # all the history RainViewer keeps: two hours at 10 minute steps
 _assets = {}             # (map key, frame time) -> (asset id, hash)
-MAP_REV = 11              # bump when the base map or colours change so cached frames are redrawn
+MAP_REV = 12              # bump when the base map or colours change so cached frames are redrawn
 _worker = {"thread": None}
 _wake = threading.Event()
 _shown = {"home": None, "frames": [], "trying": None, "since": 0.0}   # the set on show, and the home being drawn
