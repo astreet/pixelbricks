@@ -218,6 +218,12 @@ def airport_by_iata(code, prefixes):
     return None
 
 
+def looking_up(kind):
+    """Whether any lookup of this kind ("airports") is still to answer."""
+    with _lock:
+        return any(k == kind for k, _ in _inflight)
+
+
 def status():
     with _lock:
         return {n: {"error": s["error"], "retry_in_s": max(0, round(s["retry_at"] - time.time()))} for n, s in _src.items()}

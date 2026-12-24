@@ -11,10 +11,12 @@ Positions come from the free ADS-B feeds over the internet (server/adsb.py), so 
 (radar_routes.py); airports from Natural Earth. Distances follow the units setting.
 """
 import hashlib
+import json
 import math
 import pathlib
 import sys
 import threading
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import adsb  # noqa: E402
@@ -65,14 +67,22 @@ SETTINGS = {"planes": [{
 _picked = {"hex": None}
 _airports = {"list": None, "loading": False}
 adsb_prefix = {}                       # IATA code -> the first two letters of its ICAO code
+PLACES = config.state_file("radar_airports.json")   # where typed airports are, once looked up: airports don't move
+_places = {}                           # code -> [lat, lon]
+FRAME_WAIT_S = 20                      # the longest the map is held back for the airports that frame it
+_waiting = {"for": None, "since": 0.0}
 
 
-def named_airport(lat, lon):
-    """(code, distance km, bearing degrees) of the airport typed into the settings, or None (none, unknown, or still
-    being looked up)."""
-    code = str(config.section("planes").get("airport") or "").upper()
-    if len(code) not in (3, 4) or _airports["list"] is None:
-        return None
+def _place(code, lat, lon):
+    """[lat, lon] of an airport typed into the settings (home is at lat, lon), or None (unknown, or still being looked
+    up). Looked up once and then kept on disk."""
+    if code not in _places:
+        try:
+            _places.update(json.loads(PLACES.read_text()))
+        except (OSError, ValueError):
+            pass
+    if code in _places:
+        return _places[code]
     if len(code) == 4:
         found = adsb.airport(code)
     else:
@@ -83,7 +93,25 @@ def named_airport(lat, lon):
             found = adsb.airport_by_iata(code, list(prefixes)) or (config.units()["distance"] == "mi" and adsb.airport("K" + code)) or None
     if not found:
         return None
-    brg, nm = adsb.bearing_distance(lat, lon, found["lat"], found["lon"])
+    _places[code] = [found["lat"], found["lon"]]
+    try:
+        PLACES.parent.mkdir(parents=True, exist_ok=True)
+        PLACES.write_text(json.dumps(_places))
+    except OSError:
+        pass
+    return _places[code]
+
+
+def named_airport(lat, lon):
+    """(code, distance km, bearing degrees) of the airport typed into the settings, or None (none, unknown, or still
+    being looked up)."""
+    code = str(config.section("planes").get("airport") or "").upper()
+    if len(code) not in (3, 4) or _airports["list"] is None:
+        return None
+    at = _place(code, lat, lon)
+    if not at:
+        return None
+    brg, nm = adsb.bearing_distance(lat, lon, *at)
     return code, nm * NM_KM, brg
 
 
@@ -106,6 +134,22 @@ def airports_near(lat, lon, within_km):
     if named and named[0] not in [a[0] for a in found]:
         found.append(named)
     return sorted(found, key=lambda a: a[1])
+
+
+def framing_pending():
+    """Whether an airport that frames the map is still being looked up: the radar says Loading rather than draw a map
+    that then jumps. Call after airports_near (which starts the lookups). Never for longer than FRAME_WAIT_S."""
+    code = str(config.section("planes").get("airport") or "").upper()
+    if _airports["list"] is not None and not (len(code) in (3, 4) and code not in _places and adsb.looking_up("airports")):
+        return False
+    what = (config.home(), code)
+    if _waiting["for"] != what:
+        _waiting.update({"for": what, "since": time.time()})
+    return time.time() - _waiting["since"] < FRAME_WAIT_S
+
+
+def loading_scene():
+    return {"v": 1, "bg": "#000000", "nodes": [_text("title", 2, 2, "FLIGHTS", DIM, w=60), _text("msg", 2, 10, "Loading", WHITE, w=60)]}
 
 
 def _shift_km(name):
@@ -233,6 +277,8 @@ def radar():
     if best:
         route, note = radar_routes.lookup(best["callsign"])
         return card_scene(best, route, planes, view, note)
+    if framing_pending():
+        return loading_scene()
     return radar_scene(planes, airports, range_km, view, reach)
 
 
