@@ -26,16 +26,16 @@ None of this data is in the repository: the server fetches it while the apps run
 |---|---|---|
 | Natural Earth 1:10m (rivers) | which rivers the weather map draws near your location (and the line, where OpenStreetMap has none) | public domain |
 | OpenStreetMap, via OpenFreeMap tiles (rivers) | where those rivers run, fetched by setup | ODbL |
-| Natural Earth 1:10m airports | the major airport marked on the flight radar | public domain |
+| Natural Earth 1:10m airports | the airports marked on the flight radar | public domain |
 | Natural Earth 1:50m countries and seas | where the followed flight is ("Over the North Atlantic"), fetched when first needed | public domain |
-| OpenStreetMap, via OpenFreeMap's OpenMapTiles vector tiles | the weather map's sea and lakes, fetched for your location | ODbL: © OpenStreetMap contributors; tiles © OpenMapTiles, served free by OpenFreeMap |
+| OpenStreetMap, via OpenFreeMap's OpenMapTiles vector tiles | the sea and lakes on the weather map and behind the flight radar, fetched for your location | ODbL: © OpenStreetMap contributors; tiles © OpenMapTiles, served free by OpenFreeMap |
 | RainViewer | rain radar | free with attribution: "Radar data: RainViewer" |
-| Open-Meteo | rain forecast, place search | CC BY 4.0: "Weather data by Open-Meteo.com" |
+| Open-Meteo | rain forecast (ECMWF model), the temperature outside the US, place search | CC BY 4.0: "Weather data by Open-Meteo.com" |
 | National Weather Service (api.weather.gov) | US warnings and temperatures | US government work, public domain |
 | Met Office Weather DataHub (optional keys, `modules/uk-metoffice/`) | UK warnings, temperatures, chance of rain | Met Office DataHub terms (Open Government Licence for most products) |
 | adsb.fi, adsb.lol | aircraft positions | adsb.fi: free for personal use; adsb.lol: ODbL |
 | adsbdb | airline names on the flight radar | free API |
 | Jxck-S/airline-logos | airline logos on the flight radar, fetched while it runs (none are in this repository) | airline trademarks, gathered under a fair-use notice; private display |
-| vradarserver standing-data | airport positions | see its repository |
+| vradarserver standing-data | positions of airports, including one you type into the flight radar's settings | see its repository |
 | FlightAware AeroAPI (optional key) | one flight's schedule, route and positions | FlightAware's terms |
 | OpenStreetMap Nominatim | address search on the Setup tab (what you type is sent to it) | ODbL: © OpenStreetMap contributors; at most one search a second |

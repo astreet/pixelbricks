@@ -143,9 +143,20 @@ An app can have its own settings: `SETTINGS = {"my-app": [section, ...]}` next t
 {"title": "What you can see", "note": "...",
  "section": "my-app",                      # where the fields are saved: config.section("my-app")
  "fields": [{"name": "from", "label": "Direction", "type": "choice", "choices": ["N", "E", "S", "W"]},
-            {"name": "max_up", "label": "Degrees up", "type": "number", "min": 0, "max": 90, "default": 60}],
+            {"name": "max_up", "label": "Degrees up", "type": "number", "min": 0, "max": 90, "default": 60},
+            {"name": "airport", "label": "Also show airport", "type": "text", "max": 4, "default": "e.g. LCY"}],
  "keys": {"my_api_key": "API key"}}        # secrets: files in the config directory, shown only as set or not
 ```
+
+A field left empty is removed from the section, so read it with your own fallback. A `number` is kept within `min` and
+`max`; `text` takes letters and digits only, up to `max` of them, and is saved in capitals; `default` is only the hint
+shown in the empty box.
+
+## The map
+
+`weather.draw_map(image, sea, shore, river, km=, cx=, cy=)` draws the water and rivers around home on a 128 x 64 PIL
+image, in your colours, at `km` kilometres a pixel with home at pixel (`cx`, `cy`). The weather map and the flight
+radar both use it. It draws nothing until the map for home has been built.
 
 ## Weather sources
 

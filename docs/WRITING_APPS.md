@@ -108,6 +108,7 @@ A directory under `plugins/` with a `plugin.json` adds a tab, or a box under the
 
 Only needed to change how the panel draws:
 1. Edit `firmware/lib/scene/`.
-2. Check it with the simulator: `sim/build.sh scene.json out.png`, and `sim/test_golden.sh`.
+2. Rebuild the simulator with `sim/build.sh`, draw a scene with `sim/out/sim scene.json out.png 0`, and run
+   `sim/test_golden.sh`.
 3. Publish it with `server/scripts/publish_firmware.sh`. Your panel installs it over Wi-Fi within seconds; it is signed
    with your Mac's key, and a build that fails to start is rolled back by itself.
