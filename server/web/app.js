@@ -121,6 +121,8 @@ const appSettings = (() => {
     if (!d) return;                                      // the token prompt was cancelled
     const field = (f) => `<label class="set"><span>${esc(f.label)}</span>` + (f.type === "choice"
       ? `<select name="${esc(f.name)}"><option value="">not set</option>${f.choices.map((c) => `<option${c === f.value ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>`
+      : f.type === "text"
+      ? `<input type="text" name="${esc(f.name)}" maxlength="${f.max}" autocapitalize="characters" placeholder="${esc(f.default ?? "")}" value="${esc(f.value ?? "")}">`
       : `<input type="number" name="${esc(f.name)}" min="${f.min}" max="${f.max}" placeholder="${esc(f.default ?? "")}" value="${esc(f.value ?? "")}">`) + "</label>";
     panel().innerHTML = d.sections.map((s, i) => `<section class="card" data-i="${i}"><h2>${esc(s.title)}</h2><p class="dim small">${esc(s.note)}</p>
       ${s.fields.length ? `<form class="fields">${s.fields.map(field).join("")}<button class="btn" type="submit">Save</button></form>` : ""}

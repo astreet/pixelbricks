@@ -80,4 +80,7 @@ a{color:inherit}
 #appsettings .row input{flex:1;min-width:0}
 #appsettings a{display:inline-block;margin-top:8px;color:var(--accent)}
 #appsettings .note:empty{display:none}
-#appsettings select{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+/* drop-downs: the same dark box as the text fields, with our own arrow in place of the system's */
+select,input[type=time]{appearance:none;-webkit-appearance:none;background-color:#0b0b0b;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;font-size:14px;min-height:40px;cursor:pointer;color-scheme:dark}
+select{padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238d8d8d' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}

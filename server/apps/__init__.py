@@ -123,7 +123,7 @@ def titles():
 def all_settings():
     """{app name: [settings section]}: the SETTINGS of apps, and the weather sources' own (under "weather"). A section
     is {"title", "note", "keys": {file name: label}, "section": config name, "fields": [{"name", "label", "type":
-    "choice" | "number", ...}], "shown": fn?} (docs/PLUGINS.md)."""
+    "choice" | "number" | "text", ...}], "shown": fn?} (docs/PLUGINS.md)."""
     out = {}
     for m in _modules():
         for app, sections in getattr(m, "SETTINGS", {}).items():

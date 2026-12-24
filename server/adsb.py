@@ -207,6 +207,17 @@ def airport(icao):
     return _airport(icao) if icao and len(icao) == 4 else None
 
 
+def airport_by_iata(code, prefixes):
+    """The airport with this IATA code among those whose ICAO codes start with one of the two-letter prefixes (the
+    source files airports by ICAO), or None (unknown, or not looked up yet)."""
+    for prefix in prefixes:
+        rows = _background("airports", prefix, _airport_rows, ttl_ok=7 * 86400)
+        row = next((a for a in rows or [] if a.get("IATA") == code), None)
+        if row:
+            return airport(row.get("ICAO"))
+    return None
+
+
 def status():
     with _lock:
         return {n: {"error": s["error"], "retry_in_s": max(0, round(s["retry_at"] - time.time()))} for n, s in _src.items()}

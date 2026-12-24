@@ -228,13 +228,15 @@ def save_app_settings(req):
             have.pop(f["name"], None)
         elif f["type"] == "choice" and v in f["choices"]:
             have[f["name"]] = v
+        elif f["type"] == "text" and str(v).strip().isalnum() and len(str(v).strip()) <= f.get("max", 40):
+            have[f["name"]] = str(v).strip().upper()
         elif f["type"] == "number":
             try:
                 have[f["name"]] = min(f.get("max", 1e9), max(f.get("min", -1e9), float(v)))
             except (TypeError, ValueError):
                 raise HttpError(400, f"{f['label']}: a number")
         else:
-            raise HttpError(400, f"{f['label']}: not one of the choices")
+            raise HttpError(400, f"{f['label']}: not one of the choices" if f["type"] == "choice" else f"{f['label']}: letters and numbers only")
     config.update(**{sec["section"]: have})
     pixelbricks.invalidate(app)
     pixelbricks.log_event(f"Settings changed: {sec['title']}")

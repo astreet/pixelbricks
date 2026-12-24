@@ -53,16 +53,14 @@ def elevation(p):
 
 
 def in_view(p, view):
-    """Whether aircraft p would get a card: within the focus radius if one is set, or inside the window if one is set;
-    with neither, overhead."""
+    """Whether aircraft p would get a card: inside the window if one is set; without one, within the focus radius if
+    that is set, else overhead. Nothing beyond the radius counts."""
     radius = radius_km()
     if p["ground"] or p.get("alt") is None or (radius and p["dst"] * NM_KM > radius):
         return False
-    focus = radius_km("focus")
-    if focus and p["dst"] * NM_KM <= focus:
-        return True
     if view is None:
-        return not focus and elevation(p) >= OVERHEAD_DEG
+        focus = radius_km("focus")
+        return p["dst"] * NM_KM <= focus if focus else elevation(p) >= OVERHEAD_DEG
     start, width, low, high = view
     return (p["brg"] - start) % 360 <= width and low <= elevation(p) <= high and p["dst"] * NM_KM <= (radius or WINDOW_KM)
 

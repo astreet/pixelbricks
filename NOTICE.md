@@ -24,7 +24,8 @@ None of this data is in the repository: the server fetches it while the apps run
 
 | Source | Used for | Terms |
 |---|---|---|
-| Natural Earth 1:10m (rivers) | the weather map's river lines, cut for your location by setup | public domain |
+| Natural Earth 1:10m (rivers) | which rivers the weather map draws near your location (and the line, where OpenStreetMap has none) | public domain |
+| OpenStreetMap, via OpenFreeMap tiles (rivers) | where those rivers run, fetched by setup | ODbL |
 | Natural Earth 1:10m airports | the major airport marked on the flight radar | public domain |
 | Natural Earth 1:50m countries and seas | where the followed flight is ("Over the North Atlantic"), fetched when first needed | public domain |
 | OpenStreetMap, via OpenFreeMap's OpenMapTiles vector tiles | the weather map's sea and lakes, fetched for your location | ODbL: © OpenStreetMap contributors; tiles © OpenMapTiles, served free by OpenFreeMap |

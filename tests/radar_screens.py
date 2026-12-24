@@ -36,8 +36,8 @@ assert planes.pick([low], window)["hex"] == "b", "in the window"
 assert planes.pick([dict(low, brg=90)], window) is None, "behind you"
 
 screens = {"card": planes.card_scene(plane, route, [plane, low]), "window": planes.card_scene(low, None, [plane, low], window, radar_routes.NO_KEY),
-           "map": planes.radar_scene([plane, low], ("SEA", 23.0, 190.0), 26.0),
-           "map-window": planes.radar_scene([plane, low], None, 30.0, window)}
+           "map": planes.radar_scene([plane, low], [("SEA", 23.0, 190.0)], 26.0),
+           "map-window": planes.radar_scene([plane, low], [], 30.0, window)}
 with tempfile.TemporaryDirectory() as d:
     for name, scene in screens.items():
         f = pathlib.Path(d, name + ".json")

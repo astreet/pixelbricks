@@ -1,9 +1,11 @@
 .su-search{display:flex;gap:8px;margin:8px 0;align-items:center}
 .su-search input,.su-keys input{flex:1;min-width:0;width:auto;margin:0}
 .su-search .btn,.su-keys .btn{flex:none}
-.su-times{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}
+.su-times{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
 #setup select,#setup input[type=time]{display:block;margin-top:4px}
 #setup label.small{display:block;margin:8px 0}
+#setup .su-times label.small{flex:1;min-width:110px;margin:0;color:var(--dim)}
+#setup .su-times select,#setup .su-times input[type=time]{width:100%;margin:6px 0 0}
 .su-keys{list-style:none;margin:0;padding:0}
 .su-keys li{padding:10px 0;border-top:1px solid var(--line)}
 .su-keys li:first-child{border-top:0}
@@ -17,3 +19,4 @@
 #setup a{color:var(--accent)}
 #setup ol{padding-left:20px;margin:8px 0}
 #setup ol li{margin:6px 0}
+#setup .card{margin-bottom:14px}

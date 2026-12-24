@@ -30,7 +30,8 @@ import mapdata
 ROOT = Path(__file__).resolve().parent.parent
 ASSET_ID = "wx/radar"
 ASSET_FILE = ROOT / "assets" / "lwi" / "wx" / "radar.lwi"
-SEA = (0, 18, 48)                                                  # everything in the window that is not land
+SEA = (0, 30, 80)                                                  # everything in the window that is not land
+SHORE, RIVER = (60, 60, 60), SEA    # a river is the same water as the sea it runs into
 UA = {"User-Agent": "pixelbricks/0.1 (personal LED display)"}
 API = "https://api.rainviewer.com/public/weather-maps.json"
 W, H = 128, 64
@@ -110,23 +111,23 @@ def _band(a):
 _lines = {}
 
 
-def _line_pixels(file):
+def _line_pixels(file, km=KM_PER_PX, cx=W / 2, cy=H / 2):
     """A map outline (list of lat/lon polylines in `file`) as polylines in panel pixels, cached (per file version and home)."""
     if file is None:
         return []
     lat0, lon0 = config.home()
-    key = (file, file.stat().st_mtime, lat0, lon0)
+    key = (file, file.stat().st_mtime, lat0, lon0, km, cx, cy)
     if key not in _lines:
         ways = json.loads(file.read_text())["ways"]
         kx, ky = 111.19 * math.cos(math.radians(lat0)), 111.19
-        _lines[key] = [[(W / 2 + (lon - lon0) * kx / KM_PER_PX, H / 2 - (lat - lat0) * ky / KM_PER_PX) for lat, lon in w] for w in ways]
+        _lines[key] = [[(cx + (lon - lon0) * kx / km, cy - (lat - lat0) * ky / km) for lat, lon in w] for w in ways]
     return _lines[key]
 
 
-def _draw_lines(px, file, colour, not_on=None):
+def _draw_lines(px, file, colour, not_on=None, **view):
     """Draw the polylines in file; not_on (a mask, e.g. the sea) is left alone."""
     mask = not_on.load() if not_on is not None else None
-    for pts in _line_pixels(file):
+    for pts in _line_pixels(file, **view):
         for (ax, ay), (bx, by) in zip(pts, pts[1:]):
             steps = int(max(abs(bx - ax), abs(by - ay))) + 1
             for s in range(steps + 1):
@@ -135,14 +136,17 @@ def _draw_lines(px, file, colour, not_on=None):
                     px[x, y] = colour
 
 
-_sea = {"mask": None, "key": None}
+_sea = {}                  # (water file time, home, view) -> mask
 
 
-MIN_WATER_PX = 8          # a pond smaller than this (km², at 1 km a pixel) is only a speck on the panel
+MIN_WATER_PX = 8          # a patch of water smaller than this many pixels is only a speck on the panel
+RIVER_LAKE_PX = 30        # a separate water body smaller than this on a drawn river is left out
 
 
-def _without_specks(mask):
-    """The water mask without the small separate bodies (OpenStreetMap has every pond)."""
+def _without_specks(mask, rivers):
+    """The water mask without the small separate bodies (OpenStreetMap has every pond), or somewhat larger ones on a
+    drawn river (rivers: a mask of its line): a reservoir beside it would look like a lake on top of the river."""
+    near = rivers.filter(ImageFilter.MaxFilter(3)).load()
     px, seen = mask.load(), set()
     for start in ((i, j) for j in range(H) for i in range(W)):
         if not px[start] or start in seen:
@@ -156,7 +160,7 @@ def _without_specks(mask):
                 if 0 <= n[0] < W and 0 <= n[1] < H and n not in seen and px[n]:
                     seen.add(n)
                     todo.append(n)
-        if len(body) < MIN_WATER_PX:
+        if len(body) < MIN_WATER_PX or (len(body) < RIVER_LAKE_PX and any(near[p] for p in body)):
             for p in body:
                 px[p] = 0
     return mask
@@ -174,20 +178,23 @@ def _fill_from(mask, more):
                 todo.append((a, b))
 
 
-def _sea_mask():
+def _sea_mask(km=KM_PER_PX, cx=W / 2, cy=H / 2):
     """128x64 'L' image, 255 where the pixel is water (sea or lake); None without the map. Cached.
+    Returns two masks: all the water, and the part of it that has a shore.
+    km, cx, cy: the scale (km a pixel) and the pixel home is on; the weather map's unless given.
     Rasterised at 4x and averaged, so a shore pixel is water only if more than half of it is."""
     water_file = mapdata.path("water")
     if water_file is None:
         return None
     lat0, lon0 = config.home()
-    key = (water_file.stat().st_mtime, lat0, lon0)
-    if _sea["key"] != key:
+    rivers_file = mapdata.path("rivers")
+    key = (water_file.stat().st_mtime, rivers_file and rivers_file.stat().st_mtime, lat0, lon0, km, cx, cy)
+    if key not in _sea:
         from PIL import ImageDraw
         polys = json.loads(water_file.read_text())["polygons"]
         kx, ky = 111.19 * math.cos(math.radians(lat0)), 111.19
         S = 4
-        pix = lambda ring: [((W / 2 + (lon - lon0) * kx / KM_PER_PX) * S, (H / 2 - (lat - lat0) * ky / KM_PER_PX) * S) for lat, lon in ring]
+        pix = lambda ring: [((cx + (lon - lon0) * kx / km) * S, (cy - (lat - lat0) * ky / km) * S) for lat, lon in ring]
 
         def cover(chosen):
             m = Image.new("L", (W * S, H * S), 0)
@@ -200,10 +207,19 @@ def _sea_mask():
 
         # Sea and lakes, then river surfaces only where they open out of that water (an estuary): a narrow river inland
         # would be broken blobs at 1 km a pixel, and is drawn as a line instead.
-        mask = _without_specks(cover([p for p in polys if not p.get("river")]))
-        _fill_from(mask, cover([p for p in polys if p.get("river")]))
-        _sea.update(mask=mask, key=key)
-    return _sea["mask"]
+        rivers = Image.new("L", (W, H), 0)
+        _draw_lines(rivers.load(), rivers_file, 255, km=km, cx=cx, cy=cy)
+        mask = _without_specks(cover([p for p in polys if not p.get("river")]), rivers)
+        # The estuary widens into the sea: all of it that joins on is water, but it gets a shore only where it is 3 pixels
+        # wide or more (a sliver with a shore each side looks broken).
+        estuary = cover([p for p in polys if p.get("river")])
+        shored = mask.copy()
+        _fill_from(shored, estuary.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3)))
+        _fill_from(mask, estuary)
+        if len(_sea) > 4:
+            _sea.clear()
+        _sea[key] = mask, shored
+    return _sea[key]
 
 
 def _to565(rgb):
@@ -228,6 +244,20 @@ def _fetch_tiles(host, paths):
             job.exception()                  # a failed one is asked for again when its frame is drawn
 
 
+def draw_map(out, sea_colour, shore_colour, river_colour, **view):
+    """The geography around home on the 128 x 64 image out: water, its shore and river lines. Shared by the weather
+    map and the flight radar, each with its own colours; view (km, cx, cy) is as for _sea_mask."""
+    px = out.load()
+    masks = _sea_mask(**view)                      # sea first, then the coast, then the river over it
+    sea = None
+    if masks is not None:                          # the shore: land pixels touching water (so narrow water stays blue)
+        sea, shored = masks
+        out.paste(shore_colour, mask=shored.filter(ImageFilter.MaxFilter(3)))
+        out.paste(sea_colour, mask=sea)
+    # a river runs through the shore into the water, so its mouth is open
+    _draw_lines(px, mapdata.path("rivers"), river_colour, not_on=sea, **view)
+
+
 def render(host, path):
     """128x64 RGB image: sea, coast in grey, rivers in dim blue, rain over it. Fetches the few tiles it needs."""
     x0, x1, y0, y1 = _tile_range()
@@ -237,22 +267,7 @@ def render(host, path):
             mosaic.paste(_tile(host, path, tx, ty), ((tx - x0) * 256, (ty - y0) * 256))
     out = Image.new("RGB", (W, H), (0, 0, 0))
     px = out.load()
-    sea = _sea_mask()                              # sea first, then the coast, then the river over it, then rain over all
-    if sea is not None:
-        sm = sea.load()
-        for j in range(H):
-            for i in range(W):
-                if sm[i, j]:
-                    px[i, j] = SEA
-    if sea is not None:                            # the shore: land pixels touching water (so narrow water stays blue)
-        sm, grown = sea.load(), sea.filter(ImageFilter.MaxFilter(3)).load()
-        for j in range(H):
-            for i in range(W):
-                if grown[i, j] and not sm[i, j]:
-                    px[i, j] = (60, 60, 60)
-    # a river stops where its estuary meets the sea (on the sea or beside it): the coastline outlines the estuary from there
-    near_sea = sea.filter(ImageFilter.MaxFilter(3)) if sea is not None else None
-    _draw_lines(px, mapdata.path("rivers"), (0, 50, 110), not_on=near_sea)
+    draw_map(out, SEA, SHORE, RIVER)               # rain goes over all of it
     src = mosaic.load()
     for j in range(H):
         for i in range(W):
@@ -271,7 +286,7 @@ def lwi(img):
 
 FRAMES = 13              # all the history RainViewer keeps: two hours at 10 minute steps
 _assets = {}             # (map key, frame time) -> (asset id, hash)
-MAP_REV = 5              # bump when the base map or colours change so cached frames are redrawn
+MAP_REV = 11              # bump when the base map or colours change so cached frames are redrawn
 _worker = {"thread": None}
 _wake = threading.Event()
 _shown = {"home": None, "frames": [], "trying": None, "since": 0.0}   # the set on show, and the home being drawn
@@ -393,7 +408,7 @@ def rendered_frames():
 
 
 FORECAST_URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&minutely_15=precipitation"
-                "&forecast_minutely_15=20&timezone={tz}&models=ecmwf_ifs025&current=weather_code,is_day")
+                "&forecast_minutely_15=20&timezone={tz}&models=ecmwf_ifs025&current=weather_code,is_day,temperature_2m")
 RAIN_MM_PER_15 = 0.1     # a quarter hour counts as rainy from this much rain (mm); Open-Meteo reports in steps of 0.1
 FORECAST_H = 4
 _forecast = {"at": 0.0, "slots": None}
@@ -408,7 +423,7 @@ def _only_for(cache, place, **empty):
 
 def forecast_slots():
     """[(start time 'HH:MM', mm in that quarter hour)] for the next four hours from Open-Meteo (free, no key), cached 10 minutes."""
-    _only_for(_forecast, (config.home(), config.timezone().key), slots=None, iso=None, code=None, day=None)
+    _only_for(_forecast, (config.home(), config.timezone().key), slots=None, iso=None, code=None, day=None, temp=None)
     with _lock:
         if _forecast["slots"] is not None and time.time() - _forecast["at"] < 600:
             return _forecast["slots"]
@@ -421,7 +436,8 @@ def forecast_slots():
     kept = [(t, mm) for t, mm in zip(d["time"], d["precipitation"]) if t >= now and mm is not None][:FORECAST_H * 4]
     slots = [(t[11:16], mm) for t, mm in kept]
     with _lock:
-        _forecast.update(at=time.time(), slots=slots, iso=kept, code=current.get("weather_code"), day=current.get("is_day"))
+        _forecast.update(at=time.time(), slots=slots, iso=kept, code=current.get("weather_code"), day=current.get("is_day"),
+                         temp=current.get("temperature_2m"))
     return slots
 
 
@@ -501,7 +517,16 @@ def _readings():
     if rows is not None:
         return rows
     import nws
-    return nws.observed_temps()
+    rows = nws.observed_temps()
+    if rows is None and nws.status()["us"] is False:      # outside the US: the forecast model's figure for now
+        try:
+            forecast_slots()
+        except Exception:
+            return None
+        with _lock:
+            temp, at = _forecast.get("temp"), _forecast["at"]
+        rows = None if temp is None else [(at, temp)]
+    return rows
 
 
 TEMP_WAIT_S = 20            # the longest the radar screen is held back for the first temperature
