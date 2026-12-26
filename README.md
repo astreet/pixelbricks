@@ -51,6 +51,7 @@ modules/    optional add-ons that are always loaded (the UK Met Office weather s
 examples/   a starter app and phone-app tab to copy
 tests/      end-to-end tests: a fake panel pairs, streams and updates against a fresh install
 hardware/   wiring, power and first-flash notes
+case/       a 3D-printed back cover and shelf stand: STL files and the script that makes them
 ```
 
 ## Licence
